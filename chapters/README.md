@@ -18,16 +18,20 @@ notes where the code and the printed text differ.
 | Chapter | Folder | Examples |
 |---|---|---|
 | Chapter 1: The Agentic Finance Framework | [`ch01_agentic_finance_framework/`](ch01_agentic_finance_framework/) | 9 |
+| Chapter 2: Foundations of Agentic Finance | [`ch02_foundations/`](ch02_foundations/) | 11 |
 | Chapter 3: Mechanism Design and the Cost of Stochasticity | [`ch03_mechanism_design/`](ch03_mechanism_design/) | 8 |
 | Chapter 4: Substrate Allocation, Memory, and Coordination | [`ch04_substrate_memory/`](ch04_substrate_memory/) | 11 |
 | Chapter 5: From Prediction to Stochastic Control for Financial Agents | [`ch05_stochastic_control/`](ch05_stochastic_control/) | 8 |
 | Chapter 6: Reinforcement Learning for LLM Agents | [`ch06_rl_for_llm_agents/`](ch06_rl_for_llm_agents/) | 7 |
+| Chapter 7: Multi-Agent Architectures | [`ch07_multi_agent/`](ch07_multi_agent/) | 8 |
 | Chapter 8: Tool Use and Coding Agents | [`ch08_tool_use/`](ch08_tool_use/) | 8 |
 | Chapter 9: Context Engineering for AI Agents | [`ch09_context_engineering/`](ch09_context_engineering/) | 8 |
 | Chapter 10: Interpretability, Safety, and Alignment | [`ch10_interpretability_safety/`](ch10_interpretability_safety/) | 8 |
+| Chapter 11: Benchmarks, Worked Execution Agent, and Deployment Validation | [`ch11_benchmarks_deployment/`](ch11_benchmarks_deployment/) | 11 |
 | Chapter 12: Finance Applications and Reference Architectures | [`ch12_finance_applications/`](ch12_finance_applications/) | 9 |
 | Chapter 13: The 2026 U.S. Model-Risk Revision and Agentic Finance | [`ch13_model_risk_sr26/`](ch13_model_risk_sr26/) | 8 |
 | Chapter 14: Limitations and Counterarguments | [`ch14_limitations/`](ch14_limitations/) | 6 |
+| Chapter 15: From Architecture to Production: A Practitioner's Playbook | [`ch15_practitioner_playbook/`](ch15_practitioner_playbook/) | 11 |
 | Appendix A: Technical Appendices and Reference Material | [`appA_technical_appendices/`](appA_technical_appendices/) | 9 |
 
 ## Chapter 1: The Agentic Finance Framework
@@ -45,6 +49,22 @@ notes where the code and the printed text differ.
 | Audit invariants | [`ex07_audit_invariants.py`](ch01_agentic_finance_framework/ex07_audit_invariants.py) |
 | Multi-agent committees and bounded negotiation | [`ex08_committee_negotiation.py`](ch01_agentic_finance_framework/ex08_committee_negotiation.py) |
 | What must never be delegated to the language model; The deterministic core is not magic: Protocol Rule (Validation obligations of the deterministic core) | [`ex09_control_files.py`](ch01_agentic_finance_framework/ex09_control_files.py) |
+
+## Chapter 2: Foundations of Agentic Finance
+
+| Section or statement | Example |
+|---|---|
+| What Is an Agent?: Definition (Canonical agent); Definition (Behavioral kernel representation); Proposition (Interface equivalence) | [`ex01_canonical_agent.py`](ch02_foundations/ex01_canonical_agent.py) |
+| Information Structures in Finance: Definition (Finance information structure); Proposition (Value of information, Blackwell order) | [`ex02_information_structure.py`](ch02_foundations/ex02_information_structure.py) |
+| Natural Language as Exploration, Typed Messages as Commitment: Definition (Two-channel agent protocol); Protocol Valve (The semantic sandbox); Proposition (Flexibility without cheap-talk authority); Theorem (Gibbard-Satterthwaite), its implication for self-report | [`ex03_two_channel_protocol.py`](ch02_foundations/ex03_two_channel_protocol.py) |
+| The Ontology of Financial Actions: Definition (Financial action taxonomy); Design Rule (Allocation determinism); Assumption (Certifiable deterministic task); Proposition (Deterministic-substrate dominance); the action-space budget table | [`ex04_action_ontology.py`](ch02_foundations/ex04_action_ontology.py) |
+| Common Noise and Common Priors: Proposition (Common signal as a correlating device); Remark (Why common priors matter operationally) | [`ex05_common_signal.py`](ch02_foundations/ex05_common_signal.py) |
+| Constraints, Shields, and Robustness: Definition (CMDP); Theorem (Lagrangian duality); Remark (Soft vs. hard) | [`ex06_soft_hard_constraints.py`](ch02_foundations/ex06_soft_hard_constraints.py) |
+| Constraints, Shields, and Robustness: Proposition (Reliability decay under compounding); Corollary (Autonomy horizon bound under independent step errors); Table (autonomy horizon); Remark (Dependence-robust autonomy bound); Validation Requirement (Finite-sample certification of step reliability); Corollary (No-failure sample size) | [`ex07_autonomy_horizon.py`](ch02_foundations/ex07_autonomy_horizon.py) |
+| Constraints, Shields, and Robustness: Proposition (Tail-classed capital autonomy certificate); Corollary (No exponential capital certificate without tail control) | [`ex08_capital_certificate.py`](ch02_foundations/ex08_capital_certificate.py) |
+| Runtime Shields, Not Retrospective Apologies: Definition (Shield); Theorem (Relative soundness of deterministic shields); Corollary (Cumulative-budget invariance); Definition (Shield coverage) | [`ex09_runtime_shield.py`](ch02_foundations/ex09_runtime_shield.py) |
+| Conformal Calibration and the Deterministic Boundary: Proposition (Adaptive conformal calibration is statistical, not juridical); the commitment rule over A(H_t) and the conformal set; Final note (Deployment rule) | [`ex10_adaptive_conformal.py`](ch02_foundations/ex10_adaptive_conformal.py) |
+| Shield Verification: The Missing Guarantee: Proposition (Shield calibration for one constraint); Proposition (Aggregate reject-if-any shield: dependence-safe bounds); the independence and model-update remarks | [`ex11_shield_calibration.py`](ch02_foundations/ex11_shield_calibration.py) |
 
 ## Chapter 3: Mechanism Design and the Cost of Stochasticity
 
@@ -100,6 +120,19 @@ notes where the code and the printed text differ.
 | Risk-Adjusted Reward and Tail Risk; Constrained RL for Regulatory Compliance (hard projection, Lagrangian relaxation); Design Principle (Primal-Dual Training for CMDP-RL); "Why two layers of enforcement" | [`ex06_primal_dual_cmdp.py`](ch06_rl_for_llm_agents/ex06_primal_dual_cmdp.py) |
 | Off-Policy Evaluation for Financial Strategies: the importance-weighted estimator, Proposition (Support condition for financial OPE); the doubly robust estimator (Chapter 11) | [`ex07_off_policy_evaluation.py`](ch06_rl_for_llm_agents/ex07_off_policy_evaluation.py) |
 
+## Chapter 7: Multi-Agent Architectures
+
+| Section or statement | Example |
+|---|---|
+| Coordination Patterns; Table (Control topologies); Principle (Minimum-autonomy selection); Shared Memory and the Blackboard Pattern | [`ex01_control_topologies.py`](ch07_multi_agent/ex01_control_topologies.py) |
+| Event-Driven Architectures and Message Streaming; Design for Observability; Plan for State Management and Persistence | [`ex02_event_sourced_handoffs.py`](ch07_multi_agent/ex02_event_sourced_handoffs.py) |
+| Operational Challenges: Security, Authorization, and Access Control; Figure (Zero-Trust Security Architecture) | [`ex03_zero_trust_authorization.py`](ch07_multi_agent/ex03_zero_trust_authorization.py) |
+| The Trading Desk as a Multi-Agent System: Definition (Multi-agent trading desk), Principle (Separation of concerns) | [`ex04_trading_desk_separation.py`](ch07_multi_agent/ex04_trading_desk_separation.py) |
+| Coordination Mechanisms for Financial Agents: Hierarchical Coordination | [`ex05_hierarchical_coordination.py`](ch07_multi_agent/ex05_hierarchical_coordination.py) |
+| Specialized Role Decomposition: The TradingAgents Pattern; LLM--MAS--DRL (substrate split); Concrete Examples | [`ex06_tradingagents_debate.py`](ch07_multi_agent/ex06_tradingagents_debate.py) |
+| Mean-Field Game Formulation for Market Agents: Definition (Financial mean-field game), Proposition (Crowding externality) | [`ex07_mean_field_crowding.py`](ch07_multi_agent/ex07_mean_field_crowding.py) |
+| Flash Crashes and Systemic Risk From Agent Interaction: Example (Cascade liquidation), Principle (Systemic stress testing) | [`ex08_cascade_stress_test.py`](ch07_multi_agent/ex08_cascade_stress_test.py) |
+
 ## Chapter 8: Tool Use and Coding Agents
 
 | Section or statement | Example |
@@ -140,6 +173,23 @@ notes where the code and the printed text differ.
 | Alignment: Building Systems That Share Our Values: Specification Gaming and Reward Hacking; The Alignment Problem | [`ex07_specification_gaming.py`](ch10_interpretability_safety/ex07_specification_gaming.py) |
 | Interpretability for Financial AI Agents: Feature Attribution for Trading Decisions, Remark (Regulatory requirement), Counterfactual Explanations | [`ex08_attribution_counterfactual.py`](ch10_interpretability_safety/ex08_attribution_counterfactual.py) |
 
+## Chapter 11: Benchmarks, Worked Execution Agent, and Deployment Validation
+
+| Section or statement | Example |
+|---|---|
+| Four Canonical Priors in Closed Form | [`ex01_classical_priors.py`](ch11_benchmarks_deployment/ex01_classical_priors.py) |
+| Lemma (Structural-prior sample-complexity advantage) | [`ex02_structural_prior.py`](ch11_benchmarks_deployment/ex02_structural_prior.py) |
+| Verification Protocol: Algorithm (Benchmark Recovery Verification); Phase 1 | [`ex03_benchmark_recovery.py`](ch11_benchmarks_deployment/ex03_benchmark_recovery.py) |
+| Reproducible Empirical Spine; Example (Why schema validity is not enough); Empirical Registry and Claim Boundaries; Ablation Ladder | [`ex04_execution_spine.py`](ch11_benchmarks_deployment/ex04_execution_spine.py) |
+| Replay Packet, Statistical Standard, and Cost Accounting | [`ex05_replay_packet.py`](ch11_benchmarks_deployment/ex05_replay_packet.py) |
+| Environment Specification; Three Regimes | [`execution_env.py`](ch11_benchmarks_deployment/execution_env.py) |
+| State Estimation via Extended Kalman Filter; F3; Uncertainty Gating and Fallbacks | [`ex06_ekf_health_gate.py`](ch11_benchmarks_deployment/ex06_ekf_health_gate.py) |
+| Phase 4: Stress Tests (S1–S4); F2; regime table | [`ex07_stress_tests.py`](ch11_benchmarks_deployment/ex07_stress_tests.py) |
+| Validation, Stress Testing, and Deployment: Stress-Test Matrix | [`ex08_stress_matrix.py`](ch11_benchmarks_deployment/ex08_stress_matrix.py) |
+| Mechanism-Invariance Falsification: Orbit Dispersion | [`ex09_orbit_dispersion.py`](ch11_benchmarks_deployment/ex09_orbit_dispersion.py) |
+| From Model Cards to Action Cards (`tab:from-model-cards-to-action-cards`) | [`ex10_action_card.py`](ch11_benchmarks_deployment/ex10_action_card.py) |
+| Statistical Validation Framework: Definition (Policy Comparison Test), Proposition (Sample Size for A/B Testing), Remark (deployment cadence), Algorithm (Block Bootstrap), multiple testing | [`ex11_promotion_statistics.py`](ch11_benchmarks_deployment/ex11_promotion_statistics.py) |
+
 ## Chapter 12: Finance Applications and Reference Architectures
 
 | Section or statement | Example |
@@ -179,6 +229,25 @@ notes where the code and the printed text differ.
 | The Cost Objection: the portfolio rule and "the tail of the loss distribution" (with Proposition (Stochastic vs. deterministic break-even) of Chapter 3) | [`ex04_tail_breaks_breakeven.py`](ch14_limitations/ex04_tail_breaks_breakeven.py) |
 | The Premature-Standardization Objection, and Pilot Evidence That Qualifies the Predictions ("the agent kernel is not one kernel") | [`ex05_evidence_gated_authority.py`](ch14_limitations/ex05_evidence_gated_authority.py) |
 | The Refined Thesis: the resulting architecture, natural-language exploration -> typed proposal -> deterministic verification -> authorized execution -> causal audit (with the two-channel protocol of Chapter 2) | [`ex06_refined_thesis_pipeline.py`](ch14_limitations/ex06_refined_thesis_pipeline.py) |
+
+## Chapter 15: From Architecture to Production: A Practitioner's Playbook
+
+| Section or statement | Example |
+|---|---|
+| Migration Roadmap: From Promptware to Production; Migration Decision Matrix | [`ex01_migration_roadmap.py`](ch15_practitioner_playbook/ex01_migration_roadmap.py) |
+| Human-AI Handoff Protocols: Definition (Delegation contract); Human Oversight and Handoff | [`ex02_handoff_protocol.py`](ch15_practitioner_playbook/ex02_handoff_protocol.py) |
+| Autonomy Budgeting: the autonomy gate; Design Principle (Bounded financial-authority autonomy) | [`ex03_autonomy_gate.py`](ch15_practitioner_playbook/ex03_autonomy_gate.py) |
+| Autonomy Budgeting: Autonomy-Budget Calibration Worksheet; Corollary (The bounded-autonomy rule) | [`ex04_autonomy_worksheet.py`](ch15_practitioner_playbook/ex04_autonomy_worksheet.py) |
+| Tooling, Schemas, and Transaction Semantics: the registry entry; Tool transaction classes | [`ex05_tool_registry.py`](ch15_practitioner_playbook/ex05_tool_registry.py) |
+| The Shield: a testable shield rule; Example shield specification | [`ex06_shield_spec.py`](ch15_practitioner_playbook/ex06_shield_spec.py) |
+| Audit Logging and Replay: Definition (Replay-complete audit log); Theorem (Replay determinism) | [`ex07_replay_audit.py`](ch15_practitioner_playbook/ex07_replay_audit.py) |
+| Red-Team Workbook; A Taxonomy of Agent Failures | [`ex08_red_team_workbook.py`](ch15_practitioner_playbook/ex08_red_team_workbook.py) |
+| Production Readiness; Use-Case Triage; The Agent Control File; The Red-Line Test | [`ex09_readiness_gate.py`](ch15_practitioner_playbook/ex09_readiness_gate.py) |
+| Capstone: Execution Agent | [`ex10_capstone_execution_agent.py`](ch15_practitioner_playbook/ex10_capstone_execution_agent.py) |
+| Capstone: Execution Agent | [`capstone_rules.py`](ch15_practitioner_playbook/capstone_rules.py) |
+| Capstone: Execution Agent | [`capstone_core.py`](ch15_practitioner_playbook/capstone_core.py) |
+| Capstone: Execution Agent | [`capstone_hardened.py`](ch15_practitioner_playbook/capstone_hardened.py) |
+| Capstone: Numerical Companion | [`ex11_capstone_numerical_companion.py`](ch15_practitioner_playbook/ex11_capstone_numerical_companion.py) |
 
 ## Appendix A: Technical Appendices and Reference Material
 
