@@ -1,0 +1,122 @@
+{
+  "agent_control_file": {
+    "system": {
+      "name": "execution-agent",
+      "version": "exec-agent-2026.01.31",
+      "environment": "production"
+    },
+    "owners": {
+      "business": "desk-head-01",
+      "technical": "eng-lead-02",
+      "model_risk": "mrm-reviewer-03",
+      "compliance": "compliance-officer-04"
+    },
+    "intended_use": {
+      "description": "Propose single-name cash-equity and rates trades against the desk book",
+      "users": [
+        "desk-trader",
+        "portfolio-manager"
+      ],
+      "prohibited_uses": [
+        "client-facing advice",
+        "restricted-list instruments",
+        "self-approval"
+      ]
+    },
+    "action_ontology": {
+      "actions": [
+        {
+          "name": "execute_trade",
+          "reversibility": "externally-visible",
+          "risk_class": "R3",
+          "final_authority": "agent-with-shield"
+        },
+        {
+          "name": "hedge_exposure",
+          "reversibility": "externally-visible",
+          "risk_class": "R3",
+          "final_authority": "agent-with-shield"
+        },
+        {
+          "name": "rebalance_portfolio",
+          "reversibility": "externally-visible",
+          "risk_class": "R4",
+          "final_authority": "human"
+        },
+        {
+          "name": "hold",
+          "reversibility": "reversible",
+          "risk_class": "R0",
+          "final_authority": "deterministic-core"
+        }
+      ]
+    },
+    "autonomy_budget": {
+      "max_steps": 20,
+      "max_notional": 125000.0,
+      "max_time_horizon": "PT6H",
+      "human_approval_required_for": [
+        "irreversible",
+        "R4"
+      ]
+    },
+    "substrate_allocation": {
+      "deterministic_core": [
+        "schema validation",
+        "risk limits",
+        "order routing"
+      ],
+      "classical_models": [
+        "covariance model",
+        "Monte Carlo VaR/CVaR"
+      ],
+      "llm_boundary_roles": [
+        "extract",
+        "propose"
+      ],
+      "human_judgment": [
+        "mandate exceptions",
+        "rebalances"
+      ]
+    },
+    "tools": {
+      "registry_ref": "tool-registry-v3",
+      "sandbox_profile": "sandbox-exec-01",
+      "egress_policy": "egress-none"
+    },
+    "shields": {
+      "rule_set_version": "Core teaching policy@0c4fc38b",
+      "escalation_policy": "esc-policy-02"
+    },
+    "validation": {
+      "benchmark_recovery": "val-rpt-101",
+      "red_team_report": "rt-rpt-102",
+      "shadow_mode_report": "shadow-rpt-103"
+    },
+    "audit": {
+      "log_schema_version": "audit-row-v1",
+      "replay_procedure": "replay-proc-07",
+      "retention_period": "P7Y"
+    },
+    "change_management": {
+      "material_change_triggers": [
+        "new model identifier",
+        "prompt change",
+        "tool-schema change",
+        "widened permissions",
+        "changed shield predicate",
+        "expanded autonomy budget"
+      ],
+      "rollback_plan": "rollback-plan-05"
+    },
+    "signoff": {
+      "approvals": [
+        "business/2026-01-28",
+        "technical/2026-01-28",
+        "model_risk/2026-01-29",
+        "compliance/2026-01-30"
+      ],
+      "residual_risk_acceptance": "rra-memo-11"
+    }
+  }
+}
