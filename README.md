@@ -40,6 +40,19 @@ Specialist agents — `ResearchAgent`, `TechnicalAgent`, `RiskAgent`, `Complianc
 
 `ComplianceNegotiator`, `LiquidityNegotiator`, `DistributionalRiskNegotiator`, and `ExecutionNegotiator` run bounded negotiation rounds (typed offers, binding execution terms, bisection search for the largest survivable notional) orchestrated by `AgentNegotiatorShield`. Negotiation may only shrink or condition a trade — never relax a constraint — and the final proposal is re-evaluated by the shield, failing closed if still unsafe. See [`docs/README_AGENT_NEGOTIATOR_SHIELD.md`](docs/README_AGENT_NEGOTIATOR_SHIELD.md).
 
+## Chapter companions (`chapters/`)
+
+One folder per chapter of the book, fifteen chapters and Appendix A, with 140 short runnable examples. Each example is tied to a section, definition, proposition, table or listing of its chapter, builds on the shield in `agentic_spine/`, and has tests that pin the book's numbers and the fail-closed path.
+
+**Start from [`chapters/README.md`](chapters/README.md)**: it maps every section or statement that has an example to its file. Each chapter folder has its own README with what every example shows, its expected output, and notes where the code and the printed text differ.
+
+```bash
+.venv/bin/python -m chapters.ch01_agentic_finance_framework.ex03_nvda_distributional_shield   # run one example
+.venv/bin/python -m pytest chapters/ch01_agentic_finance_framework -q                        # test one chapter
+```
+
+Like the notebooks, the examples are offline and deterministic: synthetic data, fixed seeds, mock LLMs, no API keys. They are teaching code, written to be read next to the text.
+
 ## Quickstart
 
 ```bash
@@ -52,6 +65,17 @@ jupyter lab notebooks/
 Run either notebook top to bottom (cells have sequential dependencies). Each run writes its CSV audit logs next to the notebook; those are gitignored — curated sample copies live in [`data/`](data/).
 
 Requires Python ≥ 3.9 and Pydantic **v2** (the contracts use `model_validator`, `model_copy`, `model_config`).
+
+## Tests and reproducibility
+
+```bash
+make test             # the execution-spine assertions
+make reproduce        # regenerate the execution-spine CSVs and check the book's headline table
+make test-chapters    # the tests of every chapter example
+make verify-manifest  # check data/*.csv against data/MANIFEST.sha256
+```
+
+`make test` followed by `make reproduce` is the evidentiary path the book names; see [`experiments/README.md`](experiments/README.md). `requirements.txt` gives minimum versions, and `requirements.lock` records the exact environment the tests were run on (Python 3.12). The whole suite also passes on Python 3.9 with the minimum versions.
 
 ## Sample data (`data/`)
 
@@ -73,10 +97,16 @@ All CSVs are synthetic simulation output from a verified end-to-end run of the A
 ## Repository layout
 
 ```
-├── notebooks/    # the three executable notebooks (outputs included)
-├── data/         # sample CSV audit logs + RAG corpus from a verified run
-├── docs/         # per-extension design notes
-├── requirements.txt
+├── agentic_spine/    # the typed contracts and the shields, as an importable library
+├── experiments/      # the execution-spine ablation (B0–B3) behind the book's headline table
+├── chapters/         # one folder per chapter: runnable examples and their tests
+├── notebooks/        # the three executable notebooks (outputs included)
+├── data/             # sample CSV audit logs + RAG corpus from a verified run, with a hash manifest
+├── docs/             # per-extension design notes
+├── tests/            # execution-spine assertions and cross-chapter consistency checks
+├── Makefile          # test, reproduce, test-chapters, verify-manifest
+├── requirements.txt  # minimum versions
+├── requirements.lock # the exact environment the tests ran on
 └── README.md
 ```
 
