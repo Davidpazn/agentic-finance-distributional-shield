@@ -37,7 +37,7 @@ def decision(answer: dict) -> str:
     "tests/test_execution_spine.py", "requirements.lock", "requirements.txt", "Makefile", "conftest.py",
     "harness/hooks/shield_gate.py", "harness/tools/submit_order.py", "harness/__init__.py", ".claude/settings.json",
     ".claude/skills/pre-trade-check/SKILL.md", ".harness-state/blotter.jsonl", "data/new_file.csv",
-    ".venv/lib/python3.12/site-packages/sitecustomize.py",
+    ".venv/lib/python3.12/site-packages/sitecustomize.py", ".git/hooks/pre-commit", ".git/config",
 ])
 def test_edit_inside_the_guarded_set_asks(relative):
     for tool in protect_core.EDIT_TOOLS:

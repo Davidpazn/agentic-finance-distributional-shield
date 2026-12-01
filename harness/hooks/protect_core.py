@@ -37,7 +37,8 @@ except BaseException as error:  # nothing can answer on stdout yet: exit code 2 
 
 # The shield, the experiment and the evidence; then everything a hook runs, trusts or is built from.
 GUARDED = ("agentic_spine", "experiments", "data", "tests", "harness", ".claude", hookio.STATE_DIR_NAME, ".venv",
-           "requirements.lock", "requirements.txt", "Makefile")
+           "requirements.lock", "requirements.txt", "Makefile",
+           ".git")  # its hooks run on the next commit, so a write there is code a human will execute
 ROOT_SUFFIXES = (".py", ".pyc", ".pyo", ".pth", ".so", ".pyd")  # at the project root Python can import these
 SECRETS = (".env", ".env.*", "*.env", ".envrc", ".netrc", "*.pem", "*.key", "credentials*", "secrets.*", "id_rsa*")
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
@@ -48,7 +49,8 @@ MAKE_WRITERS = {"clean", "reproduce", "spine", "manifest", "venv"}
 INSTALLERS, INSTALL_VERBS = {"pip", "pip3", "uv", "conda", "poetry"}, {"install", "uninstall", "add", "sync"}
 OPERATOR_CHARS = set("();<>|&")
 ASK_REASON = ("This touches the deterministic core or its evidence (the shield, the experiment, the data, "
-              "the tests, the harness, its state or its interpreter). A human confirms such a change.")
+              "the tests, the harness, its state, its interpreter or git's own files). "
+              "A human confirms such a change.")
 
 Parts = tuple  # a path as case-folded components
 Identity = tuple  # (st_dev, st_ino): the same for every spelling of one file
