@@ -3,6 +3,7 @@
 # is approved. It starts on a pull request (outside contributors' runs also need the repository's
 # fork approval) or by hand: gh workflow run ci.yml --ref <branch>.
 # Actions are pinned to full commit SHAs (the repository requires it); Dependabot keeps them current.
+# The runner is pinned too: ubuntu-latest moved to 26.04, which has no Python 3.9 build.
 name: CI
 
 on:
@@ -19,7 +20,7 @@ concurrency:
 jobs:
   lint:
     name: lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: ci-approval
     timeout-minutes: 10
     steps:
@@ -34,7 +35,7 @@ jobs:
 
   tests:
     name: tests (Python ${{ matrix.python }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: ci-approval
     timeout-minutes: 40
     strategy:
