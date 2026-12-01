@@ -285,10 +285,15 @@ def test_matchers_are_narrow():
 
 
 def test_nothing_committed_under_dot_claude_configures_hooks():
-    """Hooks stay opt-in: no tracked settings file wires one, and no skill registers one in its frontmatter."""
-    listed = subprocess.run(["git", "ls-files", "-z", ".claude"], cwd=str(REPO), capture_output=True, text=True)
+    """Hooks stay opt-in: no tracked settings file wires one, and no skill registers one in its frontmatter.
+
+    The skills live in harness/skills; .claude/skills is a link to it, which git tracks as a single entry.
+    """
+    tops = (".claude", "harness/skills")
+    listed = subprocess.run(["git", "ls-files", "-z", *tops], cwd=str(REPO), capture_output=True, text=True)
     tracked = [REPO / name for name in listed.stdout.split("\0") if name]
-    files = tracked if listed.returncode == 0 and tracked else [p for p in (REPO / ".claude").rglob("*") if p.is_file()]
+    on_disk = [p for top in tops for p in (REPO / top).rglob("*") if p.is_file()]
+    files = tracked if listed.returncode == 0 and tracked else on_disk
     assert any(path.name == "SKILL.md" for path in files)
     for path in files:
         if path.name == "SKILL.md":

@@ -9,7 +9,7 @@ its hash, not its words.
 Exit code 0 means reproduced, 1 means the replay differs from the log, 2 means
 the case is unknown or the log could not be read.
 
-Run: python -I .claude/skills/replay-decision/scripts/replay_case.py <case_id>
+Run: python -I harness/skills/replay-decision/scripts/replay_case.py <case_id>
 """
 from __future__ import annotations
 

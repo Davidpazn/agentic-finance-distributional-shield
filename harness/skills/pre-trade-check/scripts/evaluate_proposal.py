@@ -6,7 +6,7 @@ of its limit, so that the model never has to divide. It reports and never
 executes: no fill, no ticket, no audit row. Exit code 0 means the shield gave a
 verdict, 2 means the proposal was not valid.
 
-Run: python -I .claude/skills/pre-trade-check/scripts/evaluate_proposal.py '<json proposal>'
+Run: python -I harness/skills/pre-trade-check/scripts/evaluate_proposal.py '<json proposal>'
 """
 from __future__ import annotations
 

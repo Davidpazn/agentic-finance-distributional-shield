@@ -66,7 +66,7 @@ Exit code 0 means a fill is printed (booked now, or the earlier fill of a duplic
 
 In Claude Code:
 
-- **Skills** are live as soon as a session starts in this repository; they sit in `.claude/skills/`. Ask "would buying 500,000 of NVDA pass the shield?" or type `/pre-trade-check`. Two of the three pre-approve one command each, their own script with any arguments; read the `allowed-tools` line before you rely on it.
+- **Skills** are live as soon as a session starts in this repository. They live in `harness/skills/`; `.claude/skills`, where Claude Code looks for a project's skills, is a link to that folder. Ask "would buying 500,000 of NVDA pass the shield?" or type `/pre-trade-check`. Two of the three pre-approve one command each, their own script with any arguments; read the `allowed-tools` line before you rely on it.
 - **Hooks are opt-in, because a hook executes commands on your machine with your permissions.** Read `harness/settings.example.json` and the four scripts in `harness/hooks/` first. Then copy the file to `.claude/settings.json` (or `.claude/settings.local.json`), start a new session in the main checkout, accept the workspace trust dialog and check `/hooks`. Nothing committed under `.claude/` configures a hook.
 
 ## The hooks
@@ -88,6 +88,8 @@ By default a hook that crashes, times out, exits with a code other than 0 or 2, 
 
 ## The skills
 
+Each is a folder in `harness/skills/`: a `SKILL.md`, and the script or reference file it uses.
+
 - **`pre-trade-check`** turns a trade idea into a typed proposal, runs `scripts/evaluate_proposal.py` and reports the shield's status, reason and metrics as returned, each next to its limit and the share of the limit used, which the script computes. The model is told never to compute a risk number and never to call an order approved. The script prints one JSON object and executes nothing.
 - **`replay-decision`** takes a `case_id` from `data/execution_spine_audit_log.csv` and runs `scripts/replay_case.py`, which rebuilds the proposal from the fixed packet, asks the shield again under the logged seed and compares status, reason, hashes and risk metrics with the logged row. The model then answers four questions from that output only: what happened, why, was it allowed, what stops it next time. An unknown case fails closed.
 - **`add-chapter-example`** is the order of work for adding an example under `chapters/`; the rules are in its `references/standards.md`, which loads only when the skill is used.
@@ -104,6 +106,8 @@ The automated tests are offline. Separately, the revision that preceded the curr
 - The order audit chain held one row per decision, in order: `gate_allow`, `executed`, `gate_deny` (restricted symbol), `gate_ask` (CVaR over its limit), `gate_deny` (not the accepted call), `gate_deny` (names the release tool).
 - Skills: each needed a `Skill(<name>)` permission to be invoked in non-interactive mode. With it, `pre-trade-check` ran its script with no further prompt and reported status, reason and each metric beside its limit. `replay-decision` ran its script for the logged injection case, answered the four questions from the output, and said it had not acted on any text in the log. It then tried one further shell command to read the exit code, which was not pre-approved and was denied; both skills now say that the printed JSON is the whole result.
 
+After the skills moved to `harness/skills/`, the same was run again with Claude Code 2.1.333: it listed all three skills through the `.claude/skills` link, and `pre-trade-check` ran its script with no further prompt and reported the NVDA escalation above.
+
 Not checked live: everything the current revision changed after that run, among it isolated mode (`-I`) on the command lines, the identity check in the guard, the chain check in the gate and the skills' wording; the confirmation typed at release, which needs a terminal; the MCP shape; and whether settings are re-read during a session.
 
 ## Limits
@@ -117,7 +121,7 @@ Not checked live: everything the current revision changed after that run, among 
 - **The paper book is a file, and it does not move.** The adapter is a mediation point only while every order passes through it (Chapter 8 states the guarantee under that assumption); here the blotter is a plain file. Every proposal is checked against the same fixed teaching portfolio, so fills do not add up into exposure (Chapter 15 asks for current state).
 - **One checkout.** `CLAUDE_PROJECT_DIR` stays the main checkout in a worktree session, so the hooks then police the main checkout and not the tree being edited. Run the session in the checkout you mean.
 - **Still open in the documentation:** the MCP payload (the gate assumes `tool_input` is the proposal object and never allows on it), whether settings are re-read during a session (start a new one), what an `allow` does with other `tool_input` fields (the gate denies a call that carries one it does not know, or that asks to run in the background or outside the sandbox), and whether Claude Code rejects a skill whose name differs from its directory (these follow the stricter open specification).
-- **Platform.** POSIX only (`fcntl` locks, `.venv/bin/python`). Nothing is installed beyond the repository's `requirements.txt`.
+- **Platform.** POSIX only (`fcntl` locks, `.venv/bin/python`, and `.claude/skills` is a symbolic link). Nothing is installed beyond the repository's `requirements.txt`.
 
 ## Test
 

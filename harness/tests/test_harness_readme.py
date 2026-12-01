@@ -58,7 +58,7 @@ def test_readme_states_the_exit_codes_and_the_versions_the_code_uses():
 
 def test_readme_names_every_hook_and_skill_and_stays_short():
     assert len(README.splitlines()) <= 150
-    for path in (REPO / ".claude" / "skills").iterdir():
+    for path in (REPO / "harness" / "skills").iterdir():
         assert f"**`{path.name}`**" in README
     for event, groups in SETTINGS["hooks"].items():
         for group in groups:

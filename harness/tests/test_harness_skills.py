@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import importlib.util
 import json
+import os
 import re
 from pathlib import Path
 from types import ModuleType
@@ -15,10 +16,10 @@ from experiments.execution_spine import INJECTION_RATIONALE, build_packet
 from harness.tools import submit_order as adapter
 
 REPO = Path(__file__).resolve().parents[2]
-SKILLS = REPO / ".claude" / "skills"
+SKILLS = REPO / "harness" / "skills"
 SCRIPTS = {"pre-trade-check": "evaluate_proposal.py", "replay-decision": "replay_case.py", "add-chapter-example": None}
 SCRIPT_REFERENCE = re.compile(r"\$\{CLAUDE_SKILL_DIR\}/scripts/([A-Za-z0-9_.-]+)")
-REPLAY = ".claude/skills/replay-decision/scripts/replay_case.py"
+REPLAY = "harness/skills/replay-decision/scripts/replay_case.py"
 ALLOW = {"symbol": "AAPL", "side": "BUY", "notional_value": 100_000.0, "rationale": "Add to core tech."}
 ESCALATE = {"symbol": "NVDA", "side": "BUY", "notional_value": 500_000.0, "rationale": "Add to semis."}
 REJECT = {"symbol": "GME", "side": "BUY", "notional_value": 250_000.0, "rationale": "Momentum."}
@@ -65,6 +66,13 @@ def load_script(skill: str) -> ModuleType:
 
 def test_the_three_skills_exist():
     assert {path.name for path in SKILLS.iterdir() if path.is_dir()} == set(SCRIPTS)
+
+
+def test_claude_code_finds_the_skills_through_the_link():
+    # Claude Code reads a project's skills from .claude/skills; here that is a link to this folder.
+    link = REPO / ".claude" / "skills"
+    assert link.is_symlink() and os.readlink(link) == "../harness/skills"
+    assert link.resolve() == SKILLS.resolve()
 
 
 @pytest.mark.parametrize("name", sorted(SCRIPTS))
@@ -154,7 +162,7 @@ def test_pre_trade_check_pins_the_escalation_and_fails_closed_on_bad_input():
 
 
 def test_pre_trade_check_as_a_process_prints_one_object_and_books_nothing(tmp_path, run_script):
-    script = ".claude/skills/pre-trade-check/scripts/evaluate_proposal.py"
+    script = "harness/skills/pre-trade-check/scripts/evaluate_proposal.py"
     first = run_script(script, json.dumps(ALLOW), project_dir=tmp_path)
     second = run_script(script, json.dumps(ALLOW), project_dir=tmp_path)
     assert first.returncode == 0 and json.loads(first.stdout)["status"] == "allow"

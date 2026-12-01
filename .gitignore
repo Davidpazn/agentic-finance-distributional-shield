@@ -9,7 +9,7 @@ venv/
 # Paper blotter, pending tickets and audit chains written by harness/ (local state)
 .harness-state/
 
-# Claude Code: .claude/skills/ is shared; local worktrees and personal settings are not
+# Claude Code: .claude/skills (a link to harness/skills) is shared; local worktrees and personal settings are not
 .claude/worktrees/
 .claude/settings.local.json
 
