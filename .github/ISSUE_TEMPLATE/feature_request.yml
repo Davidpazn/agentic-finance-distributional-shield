@@ -1,0 +1,49 @@
+name: Feature request
+description: Propose a concrete, scoped change, such as a new example, a notebook cell, a skill or a library improvement.
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Open-ended ideas fit Discussions → Ideas better; use this form for a change someone could implement.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - "A new chapter example"
+        - "A chapter notebook"
+        - "The library (agentic_spine)"
+        - "A skill or a hook"
+        - "Documentation"
+        - "Tooling or CI"
+        - "Other"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What it is for
+      description: The problem it solves, or the statement of the book it would illustrate.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The change you propose
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: House rules
+      options:
+        - label: It uses synthetic data and opaque ids only.
+          required: true
+        - label: Nothing in it bypasses the shield or executes on a failed or missing check.
+          required: true

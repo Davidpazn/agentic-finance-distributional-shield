@@ -1,0 +1,73 @@
+name: Chapter discrepancy
+description: The code, a chapter README or a notebook differs from what the book states.
+title: "[Chapter discrepancy]: "
+labels: ["chapter-discrepancy", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every chapter README ends with "Notes on the text", which lists the known differences between the code
+        and the printed text; please check it first. A confirmed difference is fixed in the code or recorded
+        in those notes.
+  - type: dropdown
+    id: chapter
+    attributes:
+      label: Chapter
+      options:
+        - "Chapter 1: The Agentic Finance Framework"
+        - "Chapter 2: Foundations of Agentic Finance"
+        - "Chapter 3: Mechanism Design and the Cost of Stochasticity"
+        - "Chapter 4: Substrate Allocation, Memory, and Coordination"
+        - "Chapter 5: From Prediction to Stochastic Control for Financial Agents"
+        - "Chapter 6: Reinforcement Learning for LLM Agents"
+        - "Chapter 7: Multi-Agent Architectures"
+        - "Chapter 8: Tool Use and Coding Agents"
+        - "Chapter 9: Context Engineering for AI Agents"
+        - "Chapter 10: Interpretability, Safety, and Alignment"
+        - "Chapter 11: Benchmarks, Worked Execution Agent, and Deployment Validation"
+        - "Chapter 12: Finance Applications and Reference Architectures"
+        - "Chapter 13: The 2026 U.S. Model-Risk Revision and Agentic Finance"
+        - "Chapter 14: Limitations and Counterarguments"
+        - "Chapter 15: From Architecture to Production: A Practitioner's Playbook"
+        - "Appendix A: Technical Appendices and Reference Material"
+    validations:
+      required: true
+  - type: input
+    id: section
+    attributes:
+      label: Section, statement, equation, table or listing
+      placeholder: "Proposition (Value of information, Blackwell order)"
+    validations:
+      required: true
+  - type: input
+    id: example
+    attributes:
+      label: Example file or notebook cell
+      placeholder: "chapters/ch02_foundations/ex02_value_of_information.py"
+  - type: textarea
+    id: book
+    attributes:
+      label: What the book states
+      description: A short quotation or summary, with the page if you have it.
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: What the code, README or notebook shows
+      description: Paste the output or the line in question.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: reasoning
+    attributes:
+      label: Why you think they differ
+      description: Optional. A derivation, a counterexample or a reference helps.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I checked the chapter README's "Notes on the text" and it does not already explain this.
+          required: true

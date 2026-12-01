@@ -1,0 +1,17 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share an idea for the companion: an example, a notebook, a skill, a use of the shield. Once it is concrete
+        and scoped, it can become a feature request.
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: What it is for
+      description: The problem it addresses, or the statement of the book it would illustrate.
