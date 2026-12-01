@@ -41,8 +41,9 @@ python -m pytest chapters/ch08_tool_use -q    # 121 tests, about 10 s
 
 ## Expected output (abridged)
 
-ex04's exits sit within a few hundred dollars of the VaR limit, so their number can differ on another
-numpy or BLAS build; the tests pin what must hold everywhere (exits only at that margin, none when buffered).
+ex04's exits sit just above the VaR limit, within the shield's Monte Carlo error (up to about 1.7% of the
+limit here), so their number depends on the seeds and the sample size; the tests pin what must hold for any
+of them (exits only at that margin, none when buffered).
 ex02's byte counts depend on the pydantic version's JSON Schema output; its tests check ratios.
 
 ```
@@ -60,9 +61,9 @@ agent-12  buy 100k AAPL now                      submit_order   0.333  select
   -> escalate: 4 failed iterations: missing import, timeout, runtime error, logic error
 # ex04_prompt_injection_boundary
 typed only                              272      79        0        321        193        309
-shield on x_t                           272      79      183        138         71          4
-buffered shield on x_t (ext.)           272      79      172        149         71          0
-  seed 8 t=35: VaR, closed-form VaR 75,622, shield's estimate 74,735
+shield on x_t                           272      79      181        140         73          5
+buffered shield on x_t (ext.)           272      79      171        150         72          0
+  seed 4 t=16: VaR, closed-form VaR 75,099, shield's estimate 74,457
 # ex05_retries_idempotency
   latency reduction  62%     61.7%
   no key                     ok                           shield=['allow', 'allow'] booked=2

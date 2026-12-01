@@ -13,7 +13,7 @@ are named constants marked illustrative; anything beyond the text is labelled an
 |---|---|---|
 | Predictors, Controllers, and Financial Agents: Definition (Predictor), Definition (Controller) | `ex01_predictor_vs_controller.py` | A forecast law becomes a sized, typed proposal only through a controller; same mean, different variance gives a different size; a bare "BUY AAPL" is not an action; malformed beliefs fail closed (extension: the feasibility clip) |
 | Why Prediction Alone Fails: the five obstruction Propositions and their Examples | `ex02_five_obstructions.py` | A forecast fitted while trading at u_bar is biased by eta (u - u_bar) dt; equal means give different a*; a trade allowed at t is rejected at t+1; greedy liquidation costs 63.0 against Bellman's 30.4; Sharpe falls as deployed capital grows (extension: the admissible edge by bisection over the shield) |
-| Self-Financing Dynamics With Frictions: the cash and wealth recursions, four cost forms | `ex03_self_financing_frictions.py` | The book's ledger under proportional, quadratic, power-law and transient impact; a $5.0M edge before costs is gone after them (extension: a reconciliation gate rejects a ledger that breaks the wealth identity) |
+| Self-Financing Dynamics With Frictions: the cash and wealth recursions, four cost forms | `ex03_self_financing_frictions.py` | The book's ledger under proportional, quadratic, power-law and transient impact; the strategy's expected edge before costs ($5.2M, closed form) is gone after them: averaged over 100 further paths, no cost form leaves 5% of it, while one 1,000-day path can still end ahead, because its edge (s.d. about $2.0M) and its quadratic, power-law and transient costs vary from path to path (extension: a reconciliation gate rejects a ledger that breaks the wealth identity) |
 | Belief State and Filtering: Proposition (Belief-state Markov property), Kalman and particle filters | `ex04_belief_filtering.py` | The Kalman recursion equals the batch posterior on the whole history; on heavy-tailed prints the particle filter cuts the Kalman error by roughly 40% (extension: an innovation (NIS) gate escalates an unreliable belief) |
 | A Linear-Quadratic Instance: Explicit Constants: Proposition (Lipschitz constants in LQG), Theorems (Separation bound) and (Value loss under approximate beliefs), Proposition (Value loss with endogenous closed-loop dynamics) | `ex05_lqg_value_loss.py` | Every constant on a 2-D LQG toy; the simulated loss of belief, controller and projection errors one channel at a time; the separation bound at every step; the bound as printed, with the printed constants, beside the endogenous correction; at the error sizes used the licensed bound is vacuous in all four channels (extensions: the closed-loop modulus and the LQ loss identity) |
 | Reflexivity Correction: Proposition (Finite-horizon reflexive amplification bound), Risk interpretation | `ex06_reflexivity_gate.py` | The double sum, weighted sum, closed form and the proof's recursion agree; an estimated rho sets notional authority, so one BUY is allowed when calm, rejected when crowded, escalated in a squeeze (extension: the estimator, its upper bound and the authority rule) |
@@ -24,7 +24,7 @@ are named constants marked illustrative; anything beyond the text is labelled an
 
 The notebook [`ch05_stochastic_control.ipynb`](ch05_stochastic_control.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
 
-From the repository root (each example runs in about a second):
+From the repository root (each example runs in a second or two):
 
 ```bash
 .venv/bin/python -m chapters.ch05_stochastic_control.ex01_predictor_vs_controller   # ... through ex08_receding_horizon_shield
@@ -36,13 +36,15 @@ The planner in `ex08` is a mock LLM behind a typed interface.
 
 ## Expected output (excerpts)
 
+The ledger residuals, of order 1e-16, are rounding and can differ in their digits on another BLAS build.
+
 ```
 # ex01_predictor_vs_controller
 Predictor output 'BUY AAPL' as an order -> not an action; missing fields: notional_value, rationale
 calm: E[X]=10bp, sd=1%                333,333   BUY AAPL 333,333    allow  All deterministic and distributional checks passed.
 spread: E[X]=10bp, sd=3%               90,909    BUY AAPL 90,909    allow  All deterministic and distributional checks passed.
 confident: E[X]=20bp, sd=1%           666,667   BUY AAPL 475,000    allow  All deterministic and distributional checks passed.
-vol under-forecast: TSLA sd=2%        666,667   BUY TSLA 666,667   reject  Tail-loss probability 7.24% exceeds limit 5.00%.
+vol under-forecast: TSLA sd=2%        666,667   BUY TSLA 666,667   reject  Tail-loss probability 7.11% exceeds limit 5.00%.
 malformed belief: variance=nan              -                  -   reject  failed closed on ValidationError: invalid variance
 # ex02_five_obstructions
    u=  50.0  E[dS] mc=+1.002  forecast=-0.000  bias=+1.002  eta(u-u_bar)dt=+1.000
@@ -53,9 +55,10 @@ malformed belief: variance=nan              -                  -   reject  faile
    own $3.0bn  Sharpe predicted=1.00  realised=0.39  theory=0.40  drift bias=-0.060
 # ex03_self_financing_frictions
 cost model       sum q dS       sum C  after costs  sum r_f B          dW  gate   max residual
-frictionless    4,966,685           0    4,966,685  2,145,804   7,112,488  allow  3.5e-16
-proportional    4,966,685   5,038,772      -72,087  1,724,390   1,652,303  allow  3.9e-16
-transient        -767,705           0     -767,705  1,703,109     935,404  allow  4.6e-16
+frictionless    6,468,011           0    6,468,011  2,341,455   8,809,466  allow  3.6e-16
+proportional    6,468,011   5,026,034    1,441,977  1,919,842   3,361,819  allow  3.2e-16
+expected edge before costs (closed form) 5,220,918; over 100 further paths: mean 5,126,311, s.d. of one path 1,956,058
+left after costs, as a share of it, mean of 100 paths (s.e.): proportional +3.1% (0.2%), quadratic -443.7% (168.8%), power_law -63.3% (21.0%), transient -277.8% (116.5%)
 tampered ledger (+$10,000 to cash at t=100) -> reject: self-financing identity broken at t=100
 # ex04_belief_filtering
 prints        Kalman RMSE  particle RMSE  rms(PF-KF)
@@ -65,10 +68,10 @@ Belief-state Markov property at t=30: |recursive - batch| mean 1.6e-15, covarian
 Belief-health gate, state noise x25 from t=150 (unannounced): escalate 0/130 windows before, 141/151 after, first at t=155
 # ex05_lqg_value_loss
 channel                   loss identity  eps_b eps_Pi  eps_k exo printed exo corr. g*alpha endo bound  separation violations
-belief only        0.117+-0.001    0.116  0.256  0.000  0.000       18.17     18.10   0.760       72.8  0 of 595,891
-controller only    0.019+-0.000    0.019  0.000  0.000  0.197        4.68      4.68   0.760       61.4  0 of 599,982
-all three          0.184+-0.002    0.183  0.256  0.885  0.197       43.80     44.64   0.995    16808.5  0 of 595,876
-On this toy model, at the error sizes used, the bound the hypotheses license is vacuous in all four channels (bound / loss of doing nothing (19.3): 3.18x to 870x).
+belief only        0.117+-0.001    0.116  0.256  0.000  0.000       18.21     18.14   0.760       73.0  0 of 595,944
+controller only    0.018+-0.000    0.019  0.000  0.000  0.198        4.70      4.70   0.760       61.7  0 of 599,976
+all three          0.183+-0.002    0.181  0.256  0.887  0.198       43.98     44.81   0.995    16887.5  0 of 595,935
+On this toy model, at the error sizes used, the bound the hypotheses license is vacuous in all four channels (bound / loss of doing nothing (19.5): 3.16x to 864x).
 # ex06_reflexivity_gate
   rho=1.1  T=10:       75.3  T=20:      430.0  T=40:    4,468.5  forms agree: True
   calm     rho_hat=0.657 ucb=0.770 authority=$  689,070 horizon for this trade= 41 -> allow    All deterministic and distributional checks passed.

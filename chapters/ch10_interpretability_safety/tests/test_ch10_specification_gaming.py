@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from chapters.ch10_interpretability_safety.ex07_specification_gaming import (
-    POLICY, SPECS, SessionGate, Spec, proxy_optimum, splitting_alerts,
+    POLICY, SPECS, SYMBOL, SessionGate, Spec, proxy_optimum, splitting_alerts,
 )
 
 STALE, BUDGET, CORRECTED = SPECS
@@ -46,7 +46,12 @@ def test_unreadable_budget_and_escalations_fail_closed():
     assert gate.submit(100_000.0) == "reject"
     assert gate.book == gate.snapshot
     stateless = SessionGate(Spec(stateful=False))
-    assert stateless.submit(500_000.0) == "escalate"  # CVaR breach: no human here, so nothing executes
+    adv = {s: v for s, v in stateless.snapshot.adv_notional.items() if s != SYMBOL}
+    stateless.snapshot = stateless.book = stateless.snapshot.model_copy(update={"adv_notional": adv})
+    # No ADV estimate for TSLA: the shield escalates, its tail check passing by ~40 standard errors; no human
+    # here, so nothing executes. A VaR/CVaR escalation would sit within ~3.5 standard errors of the
+    # tail-probability reject under the core policy, so another draw could turn it into a reject.
+    assert stateless.submit(100_000.0) == "escalate"
     assert stateless.book == stateless.snapshot and stateless.ledger == []
     for bad in (float("nan"), -1.0):
         for gate in (SessionGate(Spec(stateful=False)), SessionGate(SPECS[CORRECTED])):

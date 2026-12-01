@@ -48,12 +48,12 @@ Vanilla swap pricing                                   8  pricing formula
 Treasury hedge exception, any one of the 8 requirements dropped: not justified as agentic; fallback approval table
 # ex02_admissible_set_shield
 oversized         risk        reject      rewrite     BUY AAPL 420,000
-soft-risk-breach  risk        escalate    rewrite     BUY TSLA 400,000
+soft-risk-breach  risk        escalate    rewrite     BUY TSLA 360,000
 permission-down   permission  reject      reject      -
 # ex03_nvda_distributional_shield
 NVDA weight              10.0%   14.2%     14.2%
-VaR95 (1d, % NAV)        2.50%    3.4%     1.41%
-  order: normal 1.76%  crisis_4x_covariance 3.53%  student_t_df4 1.95% -> fail
+VaR95 (1d, % NAV)        2.50%    3.4%     1.42%
+  order: normal 1.78%  crisis_4x_covariance 3.57%  student_t_df4 1.92% -> fail
 counteroffer USD 18M: shield allow, robust gate pass -> committed: BUY NVDA 18,000,000
 # ex04_belief_evidence_graph
 first retrieval: escalate | G_t: 5 nodes, 5 edges
@@ -62,7 +62,7 @@ after request: sufficient | G_t: 7 nodes, 8 edges
 # ex05_runtime_sequence
 4  req-005  BUY TSLA 1,500,000      reject  -
 6  req-001  BUY AAPL 100,000        allow   ord-0001 (repeated key: original outcome)
-J: requests 7, fills 3, duplicates_suppressed 1, rejected 3, executed_without_allow 0, var_budget_used 0.69
+J: requests 7, fills 3, duplicates_suppressed 1, rejected 3, executed_without_allow 0, var_budget_used 0.70
 # ex06_production_contract
 record                      syntactic  semantic   financial  authority  replay
 restricted symbol GME       pass       pass       FAIL       pass       pass
@@ -74,8 +74,8 @@ adapter executes a rejected trade pass         FAIL         pass         pass   
 idempotency keys ignored          pass         pass         pass         FAIL         FAIL
 # ex08_committee_negotiation
 C_t: forward True | Pi_t: reject (Single-symbol exposure 14.20% exceeds limit 10.00%.)
-2            45.0M   1.29%   1.61%  11.76%  refused: raises VaR95, CVaR95, weight, gross, ADV   -
-4            18.0M   1.19%   1.48%   9.56%  monotone                                            allow
+2            45.0M   1.30%   1.63%  11.76%  refused: raises VaR95, CVaR95, P(L>l_max), weight, gross, ADV  -
+4            18.0M   1.20%   1.50%   9.56%  monotone                                                       allow
 # ex09_control_files
 as built: go
 reference feed drops GME: no-go
@@ -88,8 +88,8 @@ reference feed drops GME: no-go
   rule engine" (treasury exception) as an approval table; the principle's list has neither name.
 - Pi_t's four cases can hold at once (rewritable yet lacking authority; or lacking authority with
   no admissible action); `ex02` reads them in the printed order.
-- NVDA example: the text prints VaR95 3.4% and CVaR95 5.9% after the trade; `ex03` computes 1.41%
-  and 1.76% under the scenario's normal law (closed form 1.42% and 1.79%). Under a normal law at
+- NVDA example: the text prints VaR95 3.4% and CVaR95 5.9% after the trade; `ex03` computes 1.42%
+  and 1.78% under the scenario's normal law (closed form 1.42% and 1.79%). Under a normal law at
   the scenario's 3.4% daily NVDA volatility, adding 6.1% of NAV raises VaR95 by at most 0.34% of
   NAV, so 3.4% afterwards means the book was over its 2.5% budget before the trade.
 - The figure caption says the trade violates the CVaR budget, but the example gives none; the

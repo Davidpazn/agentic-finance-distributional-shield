@@ -1,6 +1,6 @@
 # Agentic Finance — companion code
 
-Code for *Agentic Finance* by Miquel Noguer i Alonso and David Pacheco Aznar (Wiley). One rule runs through the book and through this repository: **the language model proposes, a versioned deterministic layer decides.** An agent may suggest any action, but nothing executes until typed contracts and a distributional risk shield have judged the portfolio it would produce, and every decision leaves evidence that can be replayed.
+Code for *Agentic Finance* by Miquel Noguer i Alonso and David Pacheco Aznar (Wiley, ISBN 978-1-394-38087-9). One rule runs through the book and through this repository: **the language model proposes, a versioned deterministic layer decides.** An agent may suggest any action, but nothing executes until typed contracts and a distributional risk shield have judged the portfolio it would produce, and every decision leaves evidence that can be replayed.
 
 ```
 unstructured instruction
@@ -28,7 +28,7 @@ Everything is offline and deterministic: synthetic market data, mocked language 
 | Check the book's headline table | `make test && make reproduce`, explained in [`experiments/README.md`](experiments/README.md) |
 | See the whole shield in one place | the three notebooks in [`notebooks/`](notebooks/) |
 | Put the shield inside an agent harness | [`harness/README.md`](harness/README.md): Claude Code hooks and Agent Skills |
-| Use the shield in your own code | [`agentic_spine/`](agentic_spine/), the library everything else imports |
+| Use the shield in your own code | `pip install` the library [`agentic_spine/`](agentic_spine/), which everything else imports (see Install) |
 
 The notebooks' outputs are committed, so they read on GitHub without running anything.
 
@@ -41,6 +41,21 @@ python3 -m venv .venv
 ```
 
 Python 3.9 or later. `requirements.txt` gives minimum versions (the contracts need Pydantic 2); `requirements.lock` records the exact environment the committed outputs come from (Python 3.12).
+
+To use only the library, the typed contracts and the shields, in your own project, install it from a release; it needs numpy and Pydantic and nothing else:
+
+```bash
+pip install "git+https://github.com/Davidpazn/agentic-finance-distributional-shield@v1.0.1"
+```
+
+```python
+from agentic_spine import DistributionalRiskShield, ProposedAction, core_policy, make_base_portfolio
+
+shield = DistributionalRiskShield(core_policy(), n_simulations=20_000, random_seed=20260131)
+decision = shield.evaluate(ProposedAction(symbol="NVDA", side="BUY", notional_value=500_000, rationale="Add to semis."),
+                           make_base_portfolio())
+print(decision.status, decision.reason)     # escalate, with the limit it breaches
+```
 
 ## Chapter companions (`chapters/`)
 
@@ -137,6 +152,8 @@ All CSVs are synthetic. The execution-spine files come from `make reproduce`; th
 ├── Makefile            # venv, test, reproduce, test-chapters, test-harness, test-all, verify-manifest
 ├── requirements.txt    # minimum versions
 ├── requirements.lock   # the exact environment of the committed outputs
+├── pyproject.toml      # packages agentic_spine for pip
+├── CITATION.cff        # how to cite the book and the code
 ├── CONTRIBUTING.md     # how to propose a change
 ├── SECURITY.md         # how to report a vulnerability
 └── LICENSE             # MIT
@@ -153,6 +170,10 @@ All CSVs are synthetic. The execution-spine files come from `make reproduce`; th
 ## Contributing, security and releases
 
 Changes reach `main` only through reviewed pull requests against `develop`; see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [SECURITY.md](SECURITY.md) describes. Tagged versions are on the [Releases](https://github.com/Davidpazn/agentic-finance-distributional-shield/releases) page.
+
+## Citing
+
+If you use this code, please cite the book: Miquel Noguer i Alonso and David Pacheco Aznar, *Agentic Finance*, Wiley, ISBN 978-1-394-38087-9. [`CITATION.cff`](CITATION.cff) holds the same reference and the code's version, and GitHub's "Cite this repository" button formats it.
 
 ## License
 

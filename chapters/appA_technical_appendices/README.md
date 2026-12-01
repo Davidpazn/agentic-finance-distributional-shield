@@ -43,16 +43,16 @@ E_P[Z_T]                                                1.0000    1.0001   0.000
 call, pricing object e^{-rT} E_P[Z_T (S_T-K)^+]         9.4134    9.3930   0.0235   -0.87
 call, forecasting object e^{-rT} E_P[(S_T-K)^+]        12.7265   12.7099   0.0367   -0.45
 # ex02_cvar_convex_duality
-  shield VaR95            56,570.44
-  argmin F_alpha       [56,570.38, 56,571.70]
-  shield CVaR95           70,878.48
-  min F_alpha             70,878.48
-  kink: argmin lower end 56,570     -0.0004      0.0000
+  shield VaR95            57,010.10
+  argmin F_alpha       [57,009.56, 57,020.37]
+  shield CVaR95           71,312.49
+  min F_alpha             71,312.49
+  kink: argmin lower end 57,010     -0.0004      0.0000
 # ex03_audit_row_replay_trace
-4  Distributional shield Reject    Single-symbol exposure 14.20% exceeds limit 10.00%. VaR95 1.41% of NAV (budget 2.5%)
+4  Distributional shield Reject    Single-symbol exposure 14.20% exceeds limit 10.00%. VaR95 1.42% of NAV (budget 2.5%)
 5  Negotiator            Rewrite   USD 23.37M, staged VWAP, 5 child orders, participation <= 10%
-6  Shield re-check       Escalate  shield allow (VaR95 1.21% of NAV); counteroffer needs a named approver
-  VaR95 / NAV              3.40%     1.41%
+6  Shield re-check       Escalate  shield allow (VaR95 1.22% of NAV); counteroffer needs a named approver
+  VaR95 / NAV              3.40%     1.42%
 Verdicts ['reject', 'rewrite', 'escalate'] | may execute: False | replay: 3/3 rows reproduced
 # ex04_reproducibility_snapshot (clean checkout of this repository)
 Verdict: EVIDENTIARY
@@ -69,13 +69,13 @@ Winner of K=100: validation 1.126 (J + 0.626), untouched test 0.498 (J -0.002)
 hold                      0.000           0.703      call      call      call
 act-on-stale-quote       -8.000           0.236      call      call      skip
 # ex08_robust_reverse_stress
-Tail budget breaks at a Wasserstein radius of 0.0164 standard deviations
+Tail budget breaks at a Wasserstein radius of 0.0159 standard deviations
 Reverse stress: nearest failure 2.293 sd (closed form 2.293)
-Regime reverse stress (extension): shield stops allowing at covariance x1.758 (volatility x1.326; escalate: VaR 95% $75,007.73 exceeds limit $75,000.00.)
+Regime reverse stress (extension): shield stops allowing at covariance x1.731 (volatility x1.316; escalate: VaR 95% $75,009.79 exceeds limit $75,000.00.)
 # ex09_feasible_set_committee
-research-01        0.9   1,500,000      925,000  reject: Tail-loss probability 9.07% exceeds limit 5.00%.
+research-01        0.9   1,500,000      925,000  reject: Tail-loss probability 9.08% exceeds limit 5.00%.
 risk-03            0.8     200,000      200,000  allow: All deterministic and distributional checks passed.
-committee                               582,312  reject: Tail-loss probability 5.17% exceeds limit 5.00%.
+committee                               582,312  reject: Tail-loss probability 5.25% exceeds limit 5.00%.
 ```
 
 ## Notes on the text
@@ -83,7 +83,7 @@ committee                               582,312  reject: Tail-loss probability 5
 - CVaR: the Rockafellar-Uryasev minimum equals the shield's CVaR95 (a tail mean) exactly when
   n(1 - alpha) is an integer and no loss ties the quantile, as with the spine's 50,000 scenarios.
 - Toy replay trace, step 4: Chapter 1 prints VaR95 3.4% and CVaR95 5.9% of NAV for this order. The
-  companion's illustrative holdings and normal covariance model give 1.41% and 1.76%; ex03 prints
+  companion's illustrative holdings and normal covariance model give 1.42% and 1.78%; ex03 prints
   both and, like the spine, rejects on the first failing rule (concentration, 14.20% against 10%).
 - Toy replay trace, step 6: in the book the shield itself escalates when authority is missing; the
   companion's shield has no such rule, so ex03 escalates through a stated mandate rule after it

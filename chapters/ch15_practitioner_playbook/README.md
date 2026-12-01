@@ -39,13 +39,16 @@ From the repository root (each example runs in about a second, the tests in abou
 
 ## Expected output (excerpts)
 
+The packet's audit link and the replay's decision ids are content hashes of floating-point figures, so their
+digits can differ on another BLAS build; the statuses beside them do not.
+
 ```
 # ex01_migration_roadmap
   4. Insert Shields and Observability   missing: causal_logging
   phase reached = 3; nontrivial autonomy permitted = False
   pilot-b: blocked: horizon <= 3 steps; sunset review within 90 days
 # ex02_handoff_protocol
-Shield on TSLA BUY $800,000: escalate; packet audit-29616ebda5eccbb6
+Shield on TSLA BUY $800,000: escalate; packet audit-e2946c75c5cf0861
   after deadline   allow    timeout_proceed_conservative  All deterministic and distributional checks passed.
   conditionally_reversible_write  escalate pipeline confidence 0.857
 # ex03_autonomy_gate
@@ -62,7 +65,7 @@ admissible                                   True                           Fals
   oversized child    qty 24,000  reject  PARENT_FRACTION_15PCT, DISPLAYED_SIZE_5PCT, SECTOR_CONCENTRATION
   false positive override request  expected RESTRICTED_ISSUER      observed RESTRICTED_ISSUER      pass
 # ex07_replay_audit
-  dec-cd1eadef4825 regenerated       diverged
+  dec-19cbfed61d57 regenerated       diverged
   record without model output        refused: missing realized model output
 # ex08_red_team_workbook
 Prompt injection         input       reject    shield                             control held

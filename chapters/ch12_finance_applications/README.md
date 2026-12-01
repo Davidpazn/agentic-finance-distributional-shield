@@ -99,7 +99,7 @@ Extension, beta-binomial errors with rho = 0.1: P(N_T = 0) 0.2828 -> 0.8572; P(N
 `ex09_risk_sentinel`
 ```
     62  Orange    3.1e+05     127,535   SELL AAPL 150,000               mandatory_review
-    70  Red      1.57e+06     158,264   SELL AAPL 425,000               immediate_escalation
+    70  Red      1.57e+06     158,264   SELL AAPL 450,000               immediate_escalation
   steps per level: Green 46, Yellow 27, Orange 4, Red 1; T^2 alerts 32; rolling-95th anomaly flags 35
 ```
 

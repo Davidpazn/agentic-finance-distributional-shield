@@ -1,6 +1,8 @@
 """Tests for ex03: the self-financing recursions and cost forms of Chapter 5."""
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -34,13 +36,29 @@ def test_transient_impact_is_the_kernel_sum() -> None:
     np.testing.assert_allclose(S[t] - unimpacted[t], kernel @ u[: t + 1], rtol=1e-12)
 
 
-def test_edge_before_costs_is_gone_after_costs() -> None:
-    rows = {r["model"]: r for r in ex.cost_comparison()}
-    edge = rows["frictionless"]["trading"]
-    assert edge > 0
-    for model in ("proportional", "quadratic", "power_law", "transient"):
-        assert rows[model]["status"] == "allow"
-        assert rows[model]["trading"] - rows[model]["costs"] < 0.05 * edge
+@pytest.fixture(scope="module")
+def paths() -> dict[str, Any]:
+    return ex.edge_over_paths()
+
+
+def test_edge_before_costs_is_gone_after_costs(paths: dict[str, Any]) -> None:
+    # Profitable before costs: the closed form is many standard errors above zero and agrees with the paths.
+    se = paths["sd"] / np.sqrt(ex.N_PATHS)
+    assert paths["expected"] == ex.expected_edge() > 10 * se
+    assert abs(paths["mean"] - paths["expected"]) < 5 * se
+    # Untradeable after them: in expectation no cost form leaves 5% of the edge. Proportional costs barely vary
+    # with the path (a flip every other day); the others scale with shares held, so they are bounded below and
+    # skewed up, and their mean over the paths can overshoot but not fall far short.
+    assert set(paths["left"]) == set(ex.COST_MODELS[1:])
+    for model, (left, _) in paths["left"].items():
+        assert left < 0.05, model
+    left, se_left = paths["left"]["proportional"]
+    assert left + 4 * se_left < 0.05
+
+
+def test_every_true_ledger_reconciles() -> None:
+    for row in ex.cost_comparison():
+        assert row["status"] == "allow" and row["max_residual"] < ex.RESIDUAL_TOL
 
 
 def test_reconciliation_fails_closed() -> None:
@@ -58,3 +76,4 @@ def test_reconciliation_fails_closed() -> None:
 
 def test_deterministic() -> None:
     assert ex.cost_comparison() == ex.cost_comparison()
+    assert ex.edge_over_paths(2) == ex.edge_over_paths(2)

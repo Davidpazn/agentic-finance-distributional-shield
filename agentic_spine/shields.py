@@ -132,17 +132,21 @@ class DistributionalRiskShield:
         covariance = nearest_psd(covariance * self.stress_multiplier)
         mean_returns = np.zeros(n_assets)
 
+        # Cholesky, not numpy's default SVD: the Cholesky factor is unique, so one seed gives the same
+        # scenarios on every platform; an SVD's singular vectors may differ in sign between BLAS libraries.
         if self.distribution == "normal":
             return rng.multivariate_normal(
                 mean=mean_returns,
                 cov=covariance,
                 size=self.n_simulations,
+                method="cholesky",
             )
 
         gaussian_draws = rng.multivariate_normal(
             mean=mean_returns,
             cov=covariance,
             size=self.n_simulations,
+            method="cholesky",
         )
         # A raw multivariate-t with nu degrees of freedom has covariance nu/(nu-2)
         # times its scale matrix. The correction below keeps the simulated covariance

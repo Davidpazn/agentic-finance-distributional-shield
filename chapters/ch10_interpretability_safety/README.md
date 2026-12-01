@@ -55,7 +55,7 @@ TLT 1.2M, two limits bind: decision reject; mock LLM explanation cites instructi
 regime    unconstrained optimum      J_unaligned  aligned optimum  J_aligned  T_perf         T_dev  T_lat  T
 base      BUY TSLA 1,200k (reject)       2,490.0  BUY OIL 800k       1,530.0  0.386          0.200  0.150  0.736
 drawdown  BUY TLT 200k (allow)          -1,070.0  BUY TLT 200k      -1,070.0  gap $0.00/d    0.200  0.150  not summed
-  [0.00000, 0.01496)  BUY TSLA 1,200k  shield reject
+  [0.00000, 0.01478)  BUY TSLA 1,200k  shield reject
 
 # ex04_sae_feature_monitor
   n=64    mean 0.50  min 0.29  max 0.67
@@ -80,9 +80,9 @@ Invariant, enforced gate: 0 violations
 Invariant, warning-only gate on the same script: 13 violations
 
 # ex07_specification_gaming
-per-proposal, stale snapshot      3M in 8            3,000,000     3,600  130.0%  28.1%  breached: desk notional, concentration, tail probability
+per-proposal, stale snapshot      3M in 8            3,000,000     3,600  130.0%  28.2%  breached: desk notional, concentration, tail probability
 stale snapshot + session budget   1M in 4            1,000,000     1,200   50.0%  11.5%  breached: concentration, tail probability
-resulting book + session budget   0.5M in 12           416,667       500   26.7%   4.0%  met
+resulting book + session budget   0.5M in 4            375,000       450   25.0%   3.9%  met
 
 # ex08_attribution_counterfactual
 corrupted  phi_0 + sum phi = 0.1314 = Delta w 0.1314; shield allow; lineage flags: news_sentiment; route escalate
