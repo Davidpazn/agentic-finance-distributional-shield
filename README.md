@@ -53,6 +53,10 @@ One folder per chapter of the book, fifteen chapters and Appendix A, with 140 sh
 
 Like the notebooks, the examples are offline and deterministic: synthetic data, fixed seeds, mock LLMs, no API keys. They are teaching code, written to be read next to the text.
 
+## Skills and hooks (`harness/`)
+
+The same rule, inside an agent harness. [`harness/README.md`](harness/README.md) shows Claude Code hooks that put the shield in front of a paper execution adapter (the shield's allow, escalate and reject become the harness's allow, ask and deny), a guard on the deterministic core, a hash-chained record of tool calls, and three Agent Skills in [`.claude/skills/`](.claude/skills/) that hand risk numbers to deterministic scripts. The hooks are opt-in, and the README explains why project hooks are a control on ordinary behaviour rather than a security boundary; read it before copying them.
+
 ## Quickstart
 
 ```bash
@@ -100,11 +104,13 @@ All CSVs are synthetic simulation output from a verified end-to-end run of the A
 ├── agentic_spine/    # the typed contracts and the shields, as an importable library
 ├── experiments/      # the execution-spine ablation (B0–B3) behind the book's headline table
 ├── chapters/         # one folder per chapter: runnable examples and their tests
+├── harness/          # skills and hooks showcase: the shield inside an agent harness
+├── .claude/skills/   # three Agent Skills used by the showcase
 ├── notebooks/        # the three executable notebooks (outputs included)
 ├── data/             # sample CSV audit logs + RAG corpus from a verified run, with a hash manifest
 ├── docs/             # per-extension design notes
 ├── tests/            # execution-spine assertions and cross-chapter consistency checks
-├── Makefile          # test, reproduce, test-chapters, verify-manifest
+├── Makefile          # test, reproduce, test-chapters, test-harness, verify-manifest
 ├── requirements.txt  # minimum versions
 ├── requirements.lock # the exact environment the tests ran on
 └── README.md

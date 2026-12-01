@@ -6,6 +6,9 @@ venv/
 .ipynb_checkpoints/
 .pytest_cache/
 
+# Paper blotter, pending tickets and audit chains written by harness/ (local state)
+.harness-state/
+
 # Notebook execution scratch
 .nbexec-scratch/
 
