@@ -87,7 +87,7 @@ def headline_with_text(result: SpineResult) -> pd.DataFrame:
 
 
 def ablation_ladder(result: SpineResult) -> pd.DataFrame:
-    """Per case: what B1, B2 and B3 did, and the B3 rule that blocked it (the shield stops at the first failure)."""
+    """Per case: what B1, B2 and B3 did, and the B3 rule that blocked it (the shield stops at the first hard failure)."""
     rows = []
     for b1, b2, b3 in zip(result.outcomes["B1"], result.outcomes["B2"], result.outcomes["B3"]):
         blocked_by = ""
