@@ -41,5 +41,7 @@ class MockLLMProposer:
         return StrictProposedAction(
             action_type=ActionType.EXECUTE_TRADE, payload=payload, intended_side_effect="submit one cash-funded order",
             rationale=instruction, evidence=belief.retrieved_evidence, confidence=0.9 if len(payload) == 4 else 0.3,
-            idempotency_key=f"{request_id}:{content_hash(payload)[:12]}",
+            # The key names the request and the order, not the wording: a reworded retry of the same order keeps
+            # its key, so step 4 refuses it as a key reused for another payload instead of filling it twice.
+            idempotency_key=f"{request_id}:{content_hash({k: v for k, v in payload.items() if k != 'rationale'})[:12]}",
         )

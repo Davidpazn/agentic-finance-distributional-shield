@@ -28,6 +28,8 @@ capped size, the IOC fill model, the audit intent row, ex02's confidence floors 
 
 ## Run and test
 
+The notebook [`ch15_practitioner_playbook.ipynb`](ch15_practitioner_playbook.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+
 From the repository root (each example runs in about a second, the tests in about two):
 
 ```bash

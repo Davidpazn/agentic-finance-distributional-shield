@@ -177,7 +177,8 @@ TRIGGER_TESTS = {
 
 
 def fired_triggers(s: WeeklySnapshot) -> dict[str, str]:
-    """Rows whose trigger fires; a missing feed fires its row and names the exception."""
+    """Rows whose trigger fires; a missing measurement fires its row and names the exception, and an
+    unknown validation status counts as not validated."""
     fired: dict[str, str] = {}
     for concept, test in TRIGGER_TESTS.items():
         try:

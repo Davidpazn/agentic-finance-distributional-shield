@@ -44,7 +44,7 @@ Specialist agents — `ResearchAgent`, `TechnicalAgent`, `RiskAgent`, `Complianc
 
 One folder per chapter of the book, fifteen chapters and Appendix A, with 140 short runnable examples. Each example is tied to a section, definition, proposition, table or listing of its chapter, builds on the shield in `agentic_spine/`, and has tests that pin the book's numbers and the fail-closed path.
 
-**Start from [`chapters/README.md`](chapters/README.md)**: it maps every section or statement that has an example to its file. Each chapter folder has its own README with what every example shows, its expected output, and notes where the code and the printed text differ.
+**Start from [`chapters/README.md`](chapters/README.md)**: it maps every section or statement that has an example to its file. Each chapter folder has its own README with what every example shows, its expected output, and notes where the code and the printed text differ. It also has a notebook that runs the chapter's examples in the book's order, with outputs committed, for example [`chapters/ch01_agentic_finance_framework/ch01_agentic_finance_framework.ipynb`](chapters/ch01_agentic_finance_framework/ch01_agentic_finance_framework.ipynb).
 
 ```bash
 .venv/bin/python -m chapters.ch01_agentic_finance_framework.ex03_nvda_distributional_shield   # run one example
@@ -63,7 +63,7 @@ The same rule, inside an agent harness. [`harness/README.md`](harness/README.md)
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-jupyter lab notebooks/
+jupyter lab notebooks/     # or chapters/ for the chapter notebooks
 ```
 
 Run either notebook top to bottom (cells have sequential dependencies). Each run writes its CSV audit logs next to the notebook; those are gitignored — curated sample copies live in [`data/`](data/).
@@ -75,7 +75,7 @@ Requires Python ≥ 3.9 and Pydantic **v2** (the contracts use `model_validator`
 ```bash
 make test             # the execution-spine assertions
 make reproduce        # regenerate the execution-spine CSVs and check the book's headline table
-make test-chapters    # the tests of every chapter example
+make test-chapters    # the tests of every chapter example and notebook
 make verify-manifest  # check data/*.csv against data/MANIFEST.sha256
 ```
 
@@ -103,7 +103,7 @@ All CSVs are synthetic simulation output from a verified end-to-end run of the A
 ```
 ├── agentic_spine/    # the typed contracts and the shields, as an importable library
 ├── experiments/      # the execution-spine ablation (B0–B3) behind the book's headline table
-├── chapters/         # one folder per chapter: runnable examples and their tests
+├── chapters/         # one folder per chapter: runnable examples, a notebook, and tests
 ├── harness/          # skills and hooks showcase: hooks/, skills/, tools/ and their tests
 ├── .claude/skills    # a link to harness/skills/, where Claude Code finds a project's skills
 ├── notebooks/        # the three executable notebooks (outputs included)

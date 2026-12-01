@@ -31,6 +31,8 @@ parameters the text does not give are marked illustrative in the code.
 
 ## Run and test (from the repository root)
 
+The notebook [`ch12_finance_applications.ipynb`](ch12_finance_applications.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+
 ```bash
 .venv/bin/python -m chapters.ch12_finance_applications.ex01_mfg_execution   # or any exNN module
 .venv/bin/python -m pytest chapters/ch12_finance_applications -q

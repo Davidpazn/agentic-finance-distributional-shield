@@ -13,7 +13,7 @@ help:
 	@echo "make reproduce        - regenerate the execution-spine CSVs into data/ and verify the book table"
 	@echo "make spine            - regenerate the CSVs without the verification gate"
 	@echo "make test             - run the execution-spine assertions"
-	@echo "make test-chapters    - run the tests of the per-chapter examples in chapters/"
+	@echo "make test-chapters    - run the tests of the chapter examples and notebooks"
 	@echo "make test-harness     - run the tests of the skills and hooks showcase in harness/"
 	@echo "make test-all         - run all three"
 	@echo "make verify-manifest  - check data/*.csv against data/MANIFEST.sha256"

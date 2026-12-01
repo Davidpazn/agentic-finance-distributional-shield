@@ -36,6 +36,8 @@ Section "Stable Architecture Versus Dated Implementations" asks six questions of
 
 ## Run and test
 
+The notebook [`ch07_multi_agent.ipynb`](ch07_multi_agent.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+
 From the repository root:
 
 ```bash

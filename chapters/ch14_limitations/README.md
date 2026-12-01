@@ -19,6 +19,8 @@ such, and every parameter the text does not give is marked illustrative.
 
 ## Run and test
 
+The notebook [`ch14_limitations.ipynb`](ch14_limitations.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+
 From the repository root:
 
 ```bash

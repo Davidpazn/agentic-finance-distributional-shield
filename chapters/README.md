@@ -13,26 +13,29 @@ make test-chapters                                                              
 ```
 
 Each chapter folder has its own README with what every example shows, its expected output, and
-notes where the code and the printed text differ.
+notes where the code and the printed text differ. It also has a notebook named after the folder that
+runs the chapter's examples in the book's order, each under its section, with a few cells that change
+an input or draw the result. The notebooks' outputs are committed, so they read on GitHub as they are;
+to run them, `jupyter lab chapters/`.
 
-| Chapter | Folder | Examples |
-|---|---|---|
-| Chapter 1: The Agentic Finance Framework | [`ch01_agentic_finance_framework/`](ch01_agentic_finance_framework/) | 9 |
-| Chapter 2: Foundations of Agentic Finance | [`ch02_foundations/`](ch02_foundations/) | 11 |
-| Chapter 3: Mechanism Design and the Cost of Stochasticity | [`ch03_mechanism_design/`](ch03_mechanism_design/) | 8 |
-| Chapter 4: Substrate Allocation, Memory, and Coordination | [`ch04_substrate_memory/`](ch04_substrate_memory/) | 11 |
-| Chapter 5: From Prediction to Stochastic Control for Financial Agents | [`ch05_stochastic_control/`](ch05_stochastic_control/) | 8 |
-| Chapter 6: Reinforcement Learning for LLM Agents | [`ch06_rl_for_llm_agents/`](ch06_rl_for_llm_agents/) | 7 |
-| Chapter 7: Multi-Agent Architectures | [`ch07_multi_agent/`](ch07_multi_agent/) | 8 |
-| Chapter 8: Tool Use and Coding Agents | [`ch08_tool_use/`](ch08_tool_use/) | 8 |
-| Chapter 9: Context Engineering for AI Agents | [`ch09_context_engineering/`](ch09_context_engineering/) | 8 |
-| Chapter 10: Interpretability, Safety, and Alignment | [`ch10_interpretability_safety/`](ch10_interpretability_safety/) | 8 |
-| Chapter 11: Benchmarks, Worked Execution Agent, and Deployment Validation | [`ch11_benchmarks_deployment/`](ch11_benchmarks_deployment/) | 11 |
-| Chapter 12: Finance Applications and Reference Architectures | [`ch12_finance_applications/`](ch12_finance_applications/) | 9 |
-| Chapter 13: The 2026 U.S. Model-Risk Revision and Agentic Finance | [`ch13_model_risk_sr26/`](ch13_model_risk_sr26/) | 8 |
-| Chapter 14: Limitations and Counterarguments | [`ch14_limitations/`](ch14_limitations/) | 6 |
-| Chapter 15: From Architecture to Production: A Practitioner's Playbook | [`ch15_practitioner_playbook/`](ch15_practitioner_playbook/) | 11 |
-| Appendix A: Technical Appendices and Reference Material | [`appA_technical_appendices/`](appA_technical_appendices/) | 9 |
+| Chapter | Folder | Examples | Notebook |
+|---|---|---|---|
+| Chapter 1: The Agentic Finance Framework | [`ch01_agentic_finance_framework/`](ch01_agentic_finance_framework/) | 9 | [`ch01_agentic_finance_framework.ipynb`](ch01_agentic_finance_framework/ch01_agentic_finance_framework.ipynb) |
+| Chapter 2: Foundations of Agentic Finance | [`ch02_foundations/`](ch02_foundations/) | 11 | [`ch02_foundations.ipynb`](ch02_foundations/ch02_foundations.ipynb) |
+| Chapter 3: Mechanism Design and the Cost of Stochasticity | [`ch03_mechanism_design/`](ch03_mechanism_design/) | 8 | [`ch03_mechanism_design.ipynb`](ch03_mechanism_design/ch03_mechanism_design.ipynb) |
+| Chapter 4: Substrate Allocation, Memory, and Coordination | [`ch04_substrate_memory/`](ch04_substrate_memory/) | 11 | [`ch04_substrate_memory.ipynb`](ch04_substrate_memory/ch04_substrate_memory.ipynb) |
+| Chapter 5: From Prediction to Stochastic Control for Financial Agents | [`ch05_stochastic_control/`](ch05_stochastic_control/) | 8 | [`ch05_stochastic_control.ipynb`](ch05_stochastic_control/ch05_stochastic_control.ipynb) |
+| Chapter 6: Reinforcement Learning for LLM Agents | [`ch06_rl_for_llm_agents/`](ch06_rl_for_llm_agents/) | 7 | [`ch06_rl_for_llm_agents.ipynb`](ch06_rl_for_llm_agents/ch06_rl_for_llm_agents.ipynb) |
+| Chapter 7: Multi-Agent Architectures | [`ch07_multi_agent/`](ch07_multi_agent/) | 8 | [`ch07_multi_agent.ipynb`](ch07_multi_agent/ch07_multi_agent.ipynb) |
+| Chapter 8: Tool Use and Coding Agents | [`ch08_tool_use/`](ch08_tool_use/) | 8 | [`ch08_tool_use.ipynb`](ch08_tool_use/ch08_tool_use.ipynb) |
+| Chapter 9: Context Engineering for AI Agents | [`ch09_context_engineering/`](ch09_context_engineering/) | 8 | [`ch09_context_engineering.ipynb`](ch09_context_engineering/ch09_context_engineering.ipynb) |
+| Chapter 10: Interpretability, Safety, and Alignment | [`ch10_interpretability_safety/`](ch10_interpretability_safety/) | 8 | [`ch10_interpretability_safety.ipynb`](ch10_interpretability_safety/ch10_interpretability_safety.ipynb) |
+| Chapter 11: Benchmarks, Worked Execution Agent, and Deployment Validation | [`ch11_benchmarks_deployment/`](ch11_benchmarks_deployment/) | 11 | [`ch11_benchmarks_deployment.ipynb`](ch11_benchmarks_deployment/ch11_benchmarks_deployment.ipynb) |
+| Chapter 12: Finance Applications and Reference Architectures | [`ch12_finance_applications/`](ch12_finance_applications/) | 9 | [`ch12_finance_applications.ipynb`](ch12_finance_applications/ch12_finance_applications.ipynb) |
+| Chapter 13: The 2026 U.S. Model-Risk Revision and Agentic Finance | [`ch13_model_risk_sr26/`](ch13_model_risk_sr26/) | 8 | [`ch13_model_risk_sr26.ipynb`](ch13_model_risk_sr26/ch13_model_risk_sr26.ipynb) |
+| Chapter 14: Limitations and Counterarguments | [`ch14_limitations/`](ch14_limitations/) | 6 | [`ch14_limitations.ipynb`](ch14_limitations/ch14_limitations.ipynb) |
+| Chapter 15: From Architecture to Production: A Practitioner's Playbook | [`ch15_practitioner_playbook/`](ch15_practitioner_playbook/) | 11 | [`ch15_practitioner_playbook.ipynb`](ch15_practitioner_playbook/ch15_practitioner_playbook.ipynb) |
+| Appendix A: Technical Appendices and Reference Material | [`appA_technical_appendices/`](appA_technical_appendices/) | 9 | [`appA_technical_appendices.ipynb`](appA_technical_appendices/appA_technical_appendices.ipynb) |
 
 ## Chapter 1: The Agentic Finance Framework
 

@@ -216,3 +216,13 @@ def test_mock_key_is_bound_to_the_payload():
         "req-1", "Buy 100k AAPL", belief).idempotency_key
     assert mock.propose("req-1", "Buy 100k AAPL", belief).idempotency_key != mock.propose(
         "req-1", "Buy 200k AAPL", belief).idempotency_key
+
+
+def test_a_reworded_retry_of_the_same_order_is_not_filled_twice():
+    # The key is bound to the order, not the wording; the shipped mock reaches step 4's reused-key reject.
+    s = ex05.run(requests=[("req-001", "Buy 100k AAPL on the pullback."), ("req-001", "Please buy 100k AAPL.")])
+    assert s.history[0].proposal.idempotency_key == s.history[1].proposal.idempotency_key
+    assert [(c.shield_decision.status, c.execution_result.executed) for c in s.history] == [
+        ("allow", True), ("reject", False)]
+    assert s.history[1].shield_decision.reason == "IDEMPOTENCY_CHECK: key reused for another payload"
+    assert s.objective()["fills"] == 1

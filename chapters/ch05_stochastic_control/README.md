@@ -22,6 +22,8 @@ are named constants marked illustrative; anything beyond the text is labelled an
 
 ## Run and test
 
+The notebook [`ch05_stochastic_control.ipynb`](ch05_stochastic_control.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+
 From the repository root (each example runs in about a second):
 
 ```bash

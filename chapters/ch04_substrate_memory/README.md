@@ -24,6 +24,8 @@ named constants marked "illustrative, not from the text"; anything beyond the te
 
 ## Run and test
 
+The notebook [`ch04_substrate_memory.ipynb`](ch04_substrate_memory.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+
 From the repository root (each example runs in a second or two):
 
 ```bash

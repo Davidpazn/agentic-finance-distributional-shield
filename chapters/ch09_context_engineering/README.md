@@ -23,6 +23,8 @@ are estimates at 4 characters per token. "Extension" marks anything beyond the t
 
 ## Run and test
 
+The notebook [`ch09_context_engineering.ipynb`](ch09_context_engineering.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+
 From the repository root:
 
 ```bash

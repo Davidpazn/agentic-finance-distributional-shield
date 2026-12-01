@@ -29,6 +29,8 @@ and anything beyond the text is labelled an extension.
 
 ## Run and test
 
+The notebook [`ch11_benchmarks_deployment.ipynb`](ch11_benchmarks_deployment.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+
 From the repository root (each example runs in under 10 s; the tests in under 30 s):
 
 ```bash

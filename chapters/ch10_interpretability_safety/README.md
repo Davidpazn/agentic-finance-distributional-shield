@@ -23,6 +23,8 @@ these files can authorize an action.
 
 ## Run and test
 
+The notebook [`ch10_interpretability_safety.ipynb`](ch10_interpretability_safety.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+
 From the repository root. Measured: ex04 takes 5 to 8 s (it trains twelve autoencoders), every other example 1 to
 2 s, and the tests 12 to 22 s, depending on machine load.
 
