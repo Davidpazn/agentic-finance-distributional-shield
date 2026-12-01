@@ -148,13 +148,14 @@ All CSVs are synthetic. The execution-spine files come from `make reproduce`; th
 ├── data/               # synthetic audit logs, the RAG corpus and the execution-spine CSVs, with a hash manifest
 ├── docs/               # design notes for the committee, the negotiator and the RAG layer
 ├── tests/              # execution-spine assertions and cross-chapter consistency checks
-├── .github/            # CI (runs on approval), Dependabot and code owners
+├── .github/            # CI (runs on approval), Dependabot, code owners, issue, pull request and discussion forms
 ├── Makefile            # venv, test, reproduce, test-chapters, test-harness, test-all, verify-manifest
 ├── requirements.txt    # minimum versions
 ├── requirements.lock   # the exact environment of the committed outputs
 ├── pyproject.toml      # packages agentic_spine for pip
 ├── CITATION.cff        # how to cite the book and the code
-├── CONTRIBUTING.md     # how to propose a change
+├── CONTRIBUTING.md     # how to ask, report and propose a change
+├── CODE_OF_CONDUCT.md  # Contributor Covenant
 ├── SECURITY.md         # how to report a vulnerability
 └── LICENSE             # MIT
 ```
@@ -169,7 +170,7 @@ All CSVs are synthetic. The execution-spine files come from `make reproduce`; th
 
 ## Contributing, security and releases
 
-Changes reach `main` only through reviewed pull requests against `develop`; see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [SECURITY.md](SECURITY.md) describes. Tagged versions are on the [Releases](https://github.com/Davidpazn/agentic-finance-distributional-shield/releases) page.
+Questions go to [Discussions](https://github.com/Davidpazn/agentic-finance-distributional-shield/discussions); bugs, chapter discrepancies and feature requests to the issue forms. Changes reach `main` only through reviewed pull requests against `develop`; see [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report security problems privately, as [SECURITY.md](SECURITY.md) describes. Tagged versions are on the [Releases](https://github.com/Davidpazn/agentic-finance-distributional-shield/releases) page.
 
 ## Citing
 

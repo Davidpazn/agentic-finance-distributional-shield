@@ -1,0 +1,39 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask anything about the book's companion code. Something that does not work as documented is a bug:
+        please open an issue instead. Include no personal data, credentials or keys.
+  - type: dropdown
+    id: chapter
+    attributes:
+      label: Chapter, if it is about one
+      options:
+        - "Not about one chapter"
+        - "Chapter 1: The Agentic Finance Framework"
+        - "Chapter 2: Foundations of Agentic Finance"
+        - "Chapter 3: Mechanism Design and the Cost of Stochasticity"
+        - "Chapter 4: Substrate Allocation, Memory, and Coordination"
+        - "Chapter 5: From Prediction to Stochastic Control for Financial Agents"
+        - "Chapter 6: Reinforcement Learning for LLM Agents"
+        - "Chapter 7: Multi-Agent Architectures"
+        - "Chapter 8: Tool Use and Coding Agents"
+        - "Chapter 9: Context Engineering for AI Agents"
+        - "Chapter 10: Interpretability, Safety, and Alignment"
+        - "Chapter 11: Benchmarks, Worked Execution Agent, and Deployment Validation"
+        - "Chapter 12: Finance Applications and Reference Architectures"
+        - "Chapter 13: The 2026 U.S. Model-Risk Revision and Agentic Finance"
+        - "Chapter 14: Limitations and Counterarguments"
+        - "Chapter 15: From Architecture to Production: A Practitioner's Playbook"
+        - "Appendix A: Technical Appendices and Reference Material"
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: What you tried
+      description: Commands, output, and your Python version and release tag, if it is about running the code.

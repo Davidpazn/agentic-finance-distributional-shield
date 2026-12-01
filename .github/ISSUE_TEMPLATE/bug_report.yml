@@ -1,0 +1,72 @@
+name: Bug report
+description: Something in the code, a test or a notebook does not work as documented.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting it. Please include no personal data, client data, credentials or keys.
+        A security problem goes through private reporting (Security tab → Report a vulnerability), not an issue.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where is the problem?
+      options:
+        - "agentic_spine (the library)"
+        - "A chapter example"
+        - "A chapter notebook"
+        - "One of the three main notebooks"
+        - "experiments (the headline table)"
+        - "harness (hooks or skills)"
+        - "Installation or packaging"
+        - "Other"
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: File, test or command
+      placeholder: "chapters/ch01_agentic_finance_framework/ex03_nvda_distributional_shield.py"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of commands that shows the problem, from a clean checkout.
+      placeholder: |
+        1. git clone ... && cd ...
+        2. make venv
+        3. .venv/bin/python -m chapters.ch01_agentic_finance_framework.ex03_nvda_distributional_shield
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Paste the output or the traceback.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Python version, the release tag or commit, and the output of `python -m pip list` for numpy, pandas, scipy, pydantic and matplotlib.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I reproduced it on a clean checkout of a release tag or of `main`.
+          required: true
+        - label: I searched the existing issues.
+          required: true

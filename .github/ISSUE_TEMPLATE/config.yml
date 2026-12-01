@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question about the book or the code
+    url: https://github.com/Davidpazn/agentic-finance-distributional-shield/discussions/categories/q-a
+    about: Questions go to Discussions → Q&A, where answers can be marked and found again.
+  - name: Report a security vulnerability
+    url: https://github.com/Davidpazn/agentic-finance-distributional-shield/security/advisories/new
+    about: Report it privately; please do not open a public issue.
