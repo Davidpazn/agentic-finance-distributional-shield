@@ -97,7 +97,12 @@ def check(payload: dict[str, Any], b: Belief, shield: DistributionalRiskShield) 
     if decision.status == "allow":
         return LayerResult(admissible=True, var_95=var_95)
     spine_failed = decision.reason.startswith("Shield failed closed")  # the spine's own catch-all
-    layer = "risk" if report or spine_failed else SPINE_RULE_LAYER.get(decision.deterministic_rules[-1], "risk")
+    # A liquidity escalation is decided after the risk simulation has run, so it carries a report.
+    liquidity = decision.status == "escalate" and decision.reason.startswith(("Trade consumes", "No usable ADV"))
+    if liquidity:
+        layer = "liquidity"
+    else:
+        layer = "risk" if report or spine_failed else SPINE_RULE_LAYER.get(decision.deterministic_rules[-1], "risk")
     return LayerResult(admissible=False, layer=layer, reason=decision.reason, var_95=var_95, failed_closed=spine_failed,
                        judgment_required=decision.status == "escalate")
 

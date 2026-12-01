@@ -50,6 +50,24 @@ def test_a_liquidity_breach_without_a_hard_breach_still_escalates_and_now_carrie
     assert decision.deterministic_rules[-1] == "METRIC_SANITY_CHECK"
 
 
+def test_an_exceeded_adv_with_a_tail_breach_rejects():
+    proposal = ProposedAction(symbol="TSLA", side="BUY", notional_value=800_000.0, rationale="r")
+    decision = _shield().evaluate(proposal, _book_with_adv("TSLA", 1_000_000.0))
+    assert decision.status == "reject" and decision.reason.startswith("Tail-loss probability")
+
+
+def test_a_simulation_error_after_a_liquidity_breach_fails_closed(monkeypatch):
+    shield = _shield()
+
+    def broken(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("simulation unavailable")
+
+    monkeypatch.setattr(shield, "_simulate_loss_distribution", broken)
+    proposal = ProposedAction(symbol="NVDA", side="BUY", notional_value=100_000.0, rationale="r")
+    decision = shield.evaluate(proposal, _book_with_adv("NVDA", 500_000.0))
+    assert decision.status == "reject" and decision.reason.startswith("Shield failed closed on RuntimeError")
+
+
 def test_a_liquidity_breach_still_rejects_at_once_when_the_policy_does_not_escalate_it():
     proposal = ProposedAction(symbol="NVDA", side="BUY", notional_value=100_000.0, rationale="r")
     decision = _shield(escalate_on_liquidity=False).evaluate(proposal, _book_with_adv("NVDA", 500_000.0))

@@ -52,10 +52,8 @@ call, forecasting object e^{-rT} E_P[(S_T-K)^+]        12.7265   12.7099   0.036
 6  Shield re-check       Escalate  shield allow (VaR95 1.21% of NAV); counteroffer needs a named approver
   VaR95 / NAV              3.40%     1.41%
 Verdicts ['reject', 'rewrite', 'escalate'] | may execute: False | replay: 3/3 rows reproduced
-# ex04_reproducibility_snapshot (clean checkout, before the lock file and manifest are added)
-Verdict: NON-EVIDENTIARY
-  - no dependency lock (requirements.lock)
-  - no hash manifest (data/MANIFEST.sha256)
+# ex04_reproducibility_snapshot (clean checkout of this repository)
+Verdict: EVIDENTIARY
 # ex05_agent_control_file
 safe-tlt-buy                   reject   allow    reject   notional 150,000 above the autonomy budget 125,000
 Graduated autonomy, safe-aapl-buy: dev reject, shadow reject, limited-production escalate, production allow
@@ -91,8 +89,9 @@ committee                               582,312  reject: Tail-loss probability 5
 - Audit row: the calibration box names three decisions (allow, reject, escalate); the row's verdict
   has four. `rewrite` is a route of ex03's gate, never a shield status.
 - Reproducibility packet: the final note says the repository holds a dependency lock file and a hash
-  manifest; both were added at integration, and without them ex04 reports the run as
-  non-evidentiary, as the calibration box requires. The minimum environment record lists a container
+  manifest; both were added at integration, so a clean checkout is evidentiary, and without
+  either file (or with a modified working tree) ex04 reports the run as non-evidentiary, as the
+  calibration box requires. The minimum environment record lists a container
   digest; the companion publishes no container image, so ex04 records none and the verdict does not
   depend on it. The snapshot table also lists a model-card summary and a figure
   list; the companion ships neither as a file, so ex04 records them as absent, and the verdict

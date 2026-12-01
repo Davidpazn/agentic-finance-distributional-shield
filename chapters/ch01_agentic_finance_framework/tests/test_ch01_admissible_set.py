@@ -159,3 +159,11 @@ def test_any_exception_inside_pi_rejects(monkeypatch):
     monkeypatch.setattr(ex02, "project", broken_projector)
     decision = pi(LLMProposal(payload=PAYLOADS["oversized"], confidence=0.9), b, shield)
     assert decision.route == "reject" and decision.reason == "Pi_t failed closed on RuntimeError"
+
+
+def test_a_liquidity_escalation_is_attributed_to_the_liquidity_layer():
+    b, shield = _setup(rewrite_authorized=True)
+    thin = b.book.model_copy(update={"adv_notional": {**b.book.adv_notional, "AAPL": 400_000.0}})
+    result = check(PAYLOADS["within-limits"], Belief(b.actor, thin, b.entitlements, b.rewrite_authorized), shield)
+    assert (result.admissible, result.layer, result.judgment_required) == (False, "liquidity", True)
+    assert result.reason.startswith("Trade consumes") and result.var_95 is not None
