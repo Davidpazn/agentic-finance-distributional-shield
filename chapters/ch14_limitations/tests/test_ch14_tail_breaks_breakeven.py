@@ -26,10 +26,32 @@ def test_shared_prior_turns_eps_squared_into_eps() -> None:
     assert ex04.joint_failure(True) == pytest.approx(1e-2, abs=3e-4)
 
 
-def test_mean_loss_is_fixed_by_p_and_matches_the_analytic_value(table: pd.DataFrame) -> None:
-    expected = (ex04.N_AGENTS * ex04.N_STEPS * ex04.EPS * ex04.ERROR_TRADE.notional_value
-                * ex04.market_loss_per_dollar().mean())
-    assert table["E[L]"].iloc[:3].tolist() == pytest.approx([expected] * 3, rel=0.05)
+def test_mean_loss_is_fixed_by_p_and_matches_the_analytic_value(table: pd.DataFrame,
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    unit, size, index = ex04.market_loss_per_dollar(), ex04.ERROR_TRADE.notional_value, ex04.SIZE_INDEX
+    n_eps = ex04.N_AGENTS * ex04.N_STEPS * ex04.EPS
+    expected = n_eps * size * unit.mean()  # E[L] = (failing actions a year) x E[size] x E[loss per dollar]
+    assert ex04.expected_loss(unit, False) == pytest.approx(expected)
+    fine = 3 * ex04.FINE_SCALE  # E[fine] = scale a / (a - 1) at a = FINE_INDEX = 1.5
+    assert ex04.expected_loss(unit, True) == pytest.approx(expected + n_eps * ex04.Q_REG * fine)
+    # The naive row has finite variance: its simulated E[L] lies within four standard errors.
+    naive = ex04.annual_losses(unit, False, False, False)
+    assert table["E[L]"].iloc[0] == naive.mean()
+    assert abs(naive.mean() - expected) < 4 * naive.std(ddof=1) / np.sqrt(naive.size)
+    # A Pareto size of index 1.5 has infinite variance, so one run's E[L] has no standard error. Its mean is checked
+    # through its law instead: support from x_m = size (a - 1) / a, and E[log(S / x_m)] = 1 / a.
+    draws = ex04.pareto(np.random.default_rng(ex04.DEFAULT_SEED), size, index, 1_000_000)
+    x_m = size * (index - 1.0) / index
+    assert draws.min() >= x_m
+    assert abs(np.log(draws / x_m).mean() - 1.0 / index) < 4 * (1.0 / index) / np.sqrt(draws.size)
+    # The sample mean of such a law can overshoot by any amount but undershoots only a little (light left tail).
+    assert (table["E[L]"].iloc[1:3] > 0.85 * expected).all()
+    # With each size replaced by its mean (conditioning on everything else), both Pareto rows have finite variance
+    # and the naive row's E[L]: neither a heavy-tailed size nor a shared prior moves the mean.
+    monkeypatch.setattr(ex04, "pareto", lambda rng, mean, index, n: np.full(n, mean))
+    for shared in (False, True):
+        losses = ex04.annual_losses(unit, True, shared, False)
+        assert abs(losses.mean() - expected) < 4 * losses.std(ddof=1) / np.sqrt(losses.size), shared
 
 
 def test_each_condition_raises_the_tail_and_delta_c(table: pd.DataFrame) -> None:

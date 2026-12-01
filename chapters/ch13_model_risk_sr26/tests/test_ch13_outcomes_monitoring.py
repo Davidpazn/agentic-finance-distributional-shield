@@ -6,7 +6,10 @@ import pytest
 
 from chapters.ch13_model_risk_sr26.ex04_outcomes_monitoring import (
     APPROVED_VENDOR_MODEL,
+    DISAGREEMENT_RATE_MAX,
     ESCALATION_TRIGGERS,
+    OVERRIDE_RATE_MAX,
+    PROVISIONAL_NOTIONAL_CAP,
     MockLLMResponse,
     WeeklySnapshot,
     escalation_path,
@@ -35,16 +38,17 @@ def test_first_approved_week_triggers_nothing(weeks: list[WeeklySnapshot]) -> No
 
 def test_approved_snapshot_runs_into_the_limits_and_is_lucky(weeks: list[WeeklySnapshot]) -> None:
     week2 = weeks[1]
-    assert week2.vendor_model == APPROVED_VENDOR_MODEL
-    assert (week2.committed, round(week2.override_rate, 3), round(week2.shield_disagreement_rate, 3)) == (
-        17, 0.412, 0.565)
+    assert week2.vendor_model == APPROVED_VENDOR_MODEL and week2.cap_notional == PROVISIONAL_NOTIONAL_CAP
+    # The shield stops about half the proposals and the PM overrides about 40% of the commits. The counts move by
+    # a few with the shield's draw, because a few proposals sit at a limit; the rates stay far above thresholds.
+    assert week2.shield_disagreement_rate > DISAGREEMENT_RATE_MAX and week2.override_rate > OVERRIDE_RATE_MAX
     assert set(fired_triggers(week2)) == {"Outcomes analysis", "Ongoing monitoring"}
     assert outcomes_verdict(week2) == "on target but lucky, not validated"
 
 
 def test_silent_vendor_update_adds_drift_and_an_ontology_break(weeks: list[WeeklySnapshot]) -> None:
     week3 = weeks[2]
-    assert (week3.committed, round(week3.override_rate, 3), round(week3.drift_ratio, 2)) == (10, 0.3, 2.8)
+    assert round(week3.drift_ratio, 2) == 2.8 and week3.override_rate > OVERRIDE_RATE_MAX  # drift: proposer only
     assert week3.ontology_violations == 1 and week3.fail_closed == {"TimeoutError": 5, "ValueError": 1}
     assert set(fired_triggers(week3)) == {"Conceptual soundness", "Outcomes analysis", "Ongoing monitoring"}
     assert week3.kpi_met and outcomes_verdict(week3) == "on target but lucky, not validated"
@@ -73,7 +77,12 @@ def test_escalation_path_by_row() -> None:
 
 def test_raising_the_cap_hides_overrides_but_trips_premature_expansion(weeks: list[WeeklySnapshot]) -> None:
     week3, week4 = weeks[2], weeks[3]
-    assert week4.override_rate < week3.override_rate
+    raised = run_week(3, week3.vendor_model, week4.cap_notional, weeks[0].mean_notional)  # week 3 under week 4's cap
+    assert raised.committed == week3.committed  # the cap only routes to the PM; the shield decides what commits
+    # MSFT 321k, inside every shield limit by more than 5 standard errors, needs the PM only under the lower cap.
+    assert raised.override_rate < week3.override_rate
+    assert "Use before full validation" in fired_triggers(raised)
+    assert "Use before full validation" not in fired_triggers(week3)
     assert "Use before full validation" in fired_triggers(week4)
     assert escalation_path(fired_triggers(week4)) == "suspend to deterministic handling"
 

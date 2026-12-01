@@ -75,11 +75,11 @@ compliance fails open           3       1         3       0  SELL JPM 300,000
 # ex05
 breach of K_t: positions reading $0, trade on position box $1,997,242
 legs through the shield, sells first: 9 of 10 allowed and filled
-  NVDA 925,000 not filled (escalate): CVaR 95% $95,105.68 exceeds limit $95,000.00.
+  NVDA 925,000 not filled (escalate): CVaR 95% $96,163.26 exceeds limit $95,000.00.
 venue split of US10Y 1,000,000: 600,289, 314,684, 85,027  cost $960.04 (SLSQP $960.04)
 # ex06
 MSFT   +0.33, +1.00, +1.00, +1.00    allow      allow     allow     conviction +0.77 at confidence 0.70
-NVDA   +1.00, +1.00, +1.00, +1.00    allow      escalate  escalate  shield: CVaR 95% $96,087.33 exceeds limit $95,000.00
+NVDA   +1.00, +1.00, +1.00, +1.00    allow      escalate  escalate  shield: CVaR 95% $97,110.39 exceeds limit $95,000.00
 AAPL   +1.00, +1.00,   ?  , +1.00    escalate   -         escalate  missing channel(s): ['news']
 mock LLM calls: 28 for 7 decisions (a single-agent baseline makes 7)
 # ex07

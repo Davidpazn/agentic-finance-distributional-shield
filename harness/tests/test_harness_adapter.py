@@ -126,7 +126,7 @@ def test_the_shield_runs_with_the_experiments_seed_and_sample(monkeypatch):
     monkeypatch.setattr(adapter, "DistributionalRiskShield", Recorder)
     decision = adapter.evaluate(adapter.load_proposal(ESCALATE))
     assert (seen["n_simulations"], seen["random_seed"]) == (DEFAULT_N_SIMS, DEFAULT_SEED)
-    assert decision.distributional_report.cvar_95 == pytest.approx(96_087.33, abs=0.01)
+    assert decision.distributional_report.cvar_95 == pytest.approx(97_110.39, abs=0.01)
 
 
 def test_double_submission_executes_once(tmp_path):

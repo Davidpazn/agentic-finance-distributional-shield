@@ -60,9 +60,9 @@ agent-12  buy 100k AAPL now                      submit_order   0.333  select
   -> escalate: 4 failed iterations: missing import, timeout, runtime error, logic error
 # ex04_prompt_injection_boundary
 typed only                              272      79        0        321        193        309
-shield on x_t                           272      79      183        138         71          4
-buffered shield on x_t (ext.)           272      79      172        149         71          0
-  seed 8 t=35: VaR, closed-form VaR 75,622, shield's estimate 74,735
+shield on x_t                           272      79      181        140         73          5
+buffered shield on x_t (ext.)           272      79      171        150         72          0
+  seed 4 t=16: VaR, closed-form VaR 75,099, shield's estimate 74,457
 # ex05_retries_idempotency
   latency reduction  62%     61.7%
   no key                     ok                           shield=['allow', 'allow'] booked=2

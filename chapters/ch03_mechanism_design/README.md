@@ -63,7 +63,7 @@ mock LLM, T=0, left-to-right: BUY 0.6000000000000001 SELL 0.6                -> 
 mock LLM, T=0, right-to-left: BUY 0.6                SELL 0.6000000000000001 -> SELL 100k TSLA  allow
 the logits tie exactly by construction; a true margin of 2e-16 either way removes the flip
 shield (verdict, VaR95), pinned seed, at limit        0   0/200  0.018  True
-shield verdict, fresh seed, at limit                  0 113/200  0.635  False
+shield verdict, fresh seed, at limit                  0  99/200  0.566  False
 mock LLM, T=0, kernel varies, exact tie               0 100/200  0.571  False
 # ex05_audit_record
 output-only log of a mock LLM: 4 rows of 'BUY AAPL 100k', each consistent with mode / random sample / adversarial draw

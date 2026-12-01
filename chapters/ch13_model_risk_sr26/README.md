@@ -67,7 +67,7 @@ effective challenge supported: yes
 # ex04_outcomes_monitoring
 week  mock LLM snapshot     committed  override  near miss  disagree  drift  spikes  failed closed
 1     vendor-llm-a@2026-03  25         0%        0%         0%        1.00x  0       {}
-2     vendor-llm-a@2026-03  17         41%       12%        57%       0.76x  2       {'TimeoutError': 2}
+2     vendor-llm-a@2026-03  18         39%       11%        52%       0.76x  2       {'TimeoutError': 2}
 3     vendor-llm-a@2026-07  10         30%       30%        58%       2.80x  5       {'TimeoutError': 5, 'ValueError': 1}
 2     Outcomes analysis, Ongoing monitoring                                                    targeted review, reduced autonomy  on target but lucky, not validated
 4     Conceptual soundness, Outcomes analysis, Ongoing monitoring, Use before full validation  suspend to deterministic handling  on target but lucky, not validated
@@ -106,6 +106,7 @@ JSON Lines export re-verified: True | integrity and replay: replay 4/4
 ```
 
 Hashes over Monte-Carlo VaR values (ex08's commitments and row hashes) can differ across BLAS builds; decisions, counts and checks do not.
+ex04's weekly counts would move by a few commits under another shield seed, because some proposals sit at a limit; its tests check the rates against their thresholds and which rows fire, not the counts.
 
 ## Notes on the text
 

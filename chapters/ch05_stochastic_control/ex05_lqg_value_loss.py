@@ -66,8 +66,8 @@ def rollout(K_ctrl: np.ndarray, K_kalman: np.ndarray, u_safe: Optional[float], i
     K_kalman_true, P_post = steady_kalman_gain(np.sqrt(Sigma_v[1, 1])), steady_posterior_cov()
     rng = np.random.default_rng(SEED)  # common random numbers across policies
     # Start in the filter's steady state, so m_star is the exact posterior mean and the reference policy is optimal.
-    m0 = rng.multivariate_normal(np.zeros(2), X0_COV - P_post, N_PATHS)
-    x = m0 + rng.multivariate_normal(np.zeros(2), P_post, N_PATHS)
+    m0 = rng.multivariate_normal(np.zeros(2), X0_COV - P_post, N_PATHS, method="cholesky")
+    x = m0 + rng.multivariate_normal(np.zeros(2), P_post, N_PATHS, method="cholesky")
     m_hat, m_star, value = m0.copy(), m0.copy(), np.zeros(N_PATHS)
     trace: dict[str, list[np.ndarray]] = {"x": [], "m_hat": [], "m_star": [], "u_raw": [], "u": []}
     for t in range(HORIZON):

@@ -7,6 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from agentic_spine import DistributionalRiskShield, ProposedAction, make_base_portfolio
+from chapters.ch15_practitioner_playbook._hashing import canonical_hash
 from chapters.ch15_practitioner_playbook.ex02_handoff_protocol import (
     CONSERVATIVE_TRADE,
     DEMO_CONTRACT,
@@ -122,7 +123,13 @@ def test_uncalibrated_scores_fail_closed() -> None:
 def test_deterministic() -> None:
     first, second = demo(), demo()
     assert first["packet"] == second["packet"]
-    assert first["packet"].audit_link == "audit-29616ebda5eccbb6"
+    # The link is the content hash of the decision, never its random audit_id. Its exact value is not pinned:
+    # the risk report it hashes can differ in the last floating-point bits between BLAS builds.
+    decision = DistributionalRiskShield(PM_OVERRIDE_POLICY, 25_000, random_seed=7).evaluate(
+        ESCALATED_TRADE, make_base_portfolio())
+    assert decision.audit_id != first["packet"].audit_link
+    evidence = decision.model_dump(mode="json", exclude={"audit_id"})
+    assert first["packet"].audit_link == "audit-" + canonical_hash(evidence, 16)
 
 
 def test_a_human_may_approve_an_escalation_even_after_raising_the_size(setup: tuple) -> None:

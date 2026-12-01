@@ -84,11 +84,11 @@ Strong duality: min over lambda of g(lambda) = 13.4286 at lambda = 1.7662; LP V*
 0.99999 1005 (1005) 100 (100)     0 (0)
 spine B3 packet, 0 false accepts in 4* 1.000000     0.472871          inf                  0        0
 # ex08_capital_certificate
- 0.001  98,180 100,000               6.57e-09                     2.79e-04                5.05e-04                             False
+ 0.001  98,180 100,000               6.57e-09                     2.79e-04                5.55e-04                             False
 0.0001 118,575 100,000               7.49e-13                     1.59e-04                2.65e-04                              True
 In these rows the breach appears only where K already exceeds the capped worst case T x b = $100,000 (eta < 8.2e-04); at eta = 1e-2 and 1e-3 the simulated probability stays below eta.
 # ex09_runtime_shield
-  mock LLM v1           executed 18/300  max B = 3,000,000  all admissible: True  coverage 0.940 (as printed: 0.926)
+  mock LLM v1           executed 20/300  max B = 3,000,000  all admissible: True  coverage 0.933 (as printed: 0.918)
   mock LLM adversarial  executed  0/300  max B =         0  all admissible: True  coverage 1.000 (as printed: 1.000)
 # ex10_adaptive_conformal
    printed update, calm window     0.900 0.903     0.896         0.820        0.877 0.970       0.799     2.032
@@ -104,7 +104,7 @@ liquidity (ADV) 0.004    0.000   0.500      1.000              1.000   0.500    
 - Definition (Shield) writes Phi(s, H_t, a), Theorem (Relative soundness of deterministic shields)
   Phi(H_t, a); ex09 follows the definition, reading H_t as including the state.
 - Definition (Shield coverage) is printed on sets; ex09 counts proposals and prints the set form
-  beside it (0.940 against 0.926). On sets, repeated proposals collapse, and with a cumulative
+  beside it (0.933 against 0.918). On sets, repeated proposals collapse, and with a cumulative
   budget an action can also be executed once and refused later. Escalations count as not executed.
 - Remark (Shield vs. model updates) ties under-recall to the base rates pi_j, but by Proposition
   (Shield calibration for one constraint) recall_j = 1 - beta_j does not depend on pi_j. In ex11 the

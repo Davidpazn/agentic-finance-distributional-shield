@@ -70,6 +70,12 @@ def annual_losses(unit_loss: np.ndarray, heavy_sizes: bool, shared_prior: bool, 
     return losses
 
 
+def expected_loss(unit_loss: np.ndarray, regulatory: bool) -> float:
+    """Closed-form E[L] = n eps (E[size] E[unit loss] + q_reg E[fine]), the same with heavy sizes or a shared prior."""
+    fine = Q_REG * FINE_SCALE * FINE_INDEX / (FINE_INDEX - 1.0) if regulatory else 0.0  # E[fine] per failing action
+    return N_AGENTS * N_STEPS * EPS * (ERROR_TRADE.notional_value * float(unit_loss.mean()) + fine)
+
+
 def delta_c(losses: np.ndarray, gaussian: bool) -> tuple[float, float, float]:
     """(E[L], q(L), Delta C = C_audit + C_hedge + C_legal) with C_hedge on unexpected loss at QUANTILE."""
     mean, q = float(losses.mean()), float(np.quantile(losses, QUANTILE))
@@ -183,6 +189,10 @@ def main() -> None:
           f"{joint_failure(False):.4f}); shared prior eps = {EPS:.4f} (simulated {joint_failure(True):.4f})\n")
     table = breakeven_table()
     print(table.to_string(index=False, float_format=lambda x: f"{x:,.0f}"))
+    unit_loss = market_loss_per_dollar()
+    print(f"E[L] in closed form: {expected_loss(unit_loss, False):,.0f} in the first three rows (same p), "
+          f"{expected_loss(unit_loss, True):,.0f} in the last; one run's E[L] scatters around these, widely in the "
+          f"Pareto rows (index {SIZE_INDEX:g}: infinite variance).")
     last, negative = table.iloc[-1], SEED_REPLICATES - int(table.iloc[-1][f"> 0 in {SEED_REPLICATES}"])
     print(f"Stable result: Delta C with all three conditions / naive Delta C = "
           f"{table['Delta C'].iloc[-1] / table['Delta C'].iloc[0]:.1f}x at the same p.")

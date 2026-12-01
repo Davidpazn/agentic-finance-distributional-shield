@@ -54,9 +54,9 @@ By hand, with a throwaway state directory (`make venv` creates `.venv`):
 
 ```text
 {"approver": null, "fill_id": "fill-fb8a78c40d9a", "idempotency_key": "auto-63f8e123451fe673", "proposal": {"action_type": "execute_trade", "asset_class": "equity", "currency": "USD", "delta": null, "dv01": null, "notional_value": 100000.0, "price": null, "quantity": null, "rationale": "Add to core tech.", "sector": null, "side": "BUY", "symbol": "AAPL"}, "proposal_hash": "63f8e123451fe673085b9b4280529880bf86bffe48f8ea84c4d5186ba6c59ba3", "shield_status": "allow"}
-ESCALATED, not executed: CVaR 95% $96,087.33 exceeds limit $95,000.00. Queued as ticket tkt-6e0d055960fd. A human releases it in a terminal with harness/tools/release_order.py.
+ESCALATED, not executed: CVaR 95% $97,110.39 exceeds limit $95,000.00. Queued as ticket tkt-6e0d055960fd. A human releases it in a terminal with harness/tools/release_order.py.
 REJECTED, not executed: Symbol GME is restricted.
-Release BUY NVDA 500,000.00? The shield says escalate: CVaR 95% $96,087.33 exceeds limit $95,000.00.
+Release BUY NVDA 500,000.00? The shield says escalate: CVaR 95% $97,110.39 exceeds limit $95,000.00.
 Fields not at their default: {"notional_value": 500000.0, "rationale": "Add to semis.", "side": "BUY", "symbol": "NVDA"}
 Type the ticket id to confirm: tkt-6e0d055960fd
 {"approver": "reviewer-01", "fill_id": "fill-2fe0d322da9e", "idempotency_key": "tkt-6e0d055960fd", "proposal": {"action_type": "execute_trade", "asset_class": "equity", "currency": "USD", "delta": null, "dv01": null, "notional_value": 500000.0, "price": null, "quantity": null, "rationale": "Add to semis.", "sector": null, "side": "BUY", "symbol": "NVDA"}, "proposal_hash": "6e0d055960fda0d2c81b904749f6031c12bbf75b75b49d738df5dd8839ad5b95", "shield_status": "escalate"}

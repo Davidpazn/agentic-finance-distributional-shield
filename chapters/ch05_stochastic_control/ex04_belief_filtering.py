@@ -35,10 +35,10 @@ def simulate(heavy_tails: bool = False, break_at: Optional[int] = None, seed: in
     """True states x_0..x_T and observations o_1..o_T (o_0 is NaN); optional unannounced noise break."""
     rng = np.random.default_rng(seed)
     x, o = np.zeros((STEPS + 1, 2)), np.full(STEPS + 1, np.nan)
-    x[0] = rng.multivariate_normal(np.zeros(2), P0)
+    x[0] = rng.multivariate_normal(np.zeros(2), P0, method="cholesky")
     for t in range(1, STEPS + 1):
         scale = BREAK_SCALE if break_at is not None and t >= break_at else 1.0
-        x[t] = F @ x[t - 1] + G * CONTROLS[t - 1] + rng.multivariate_normal(np.zeros(2), scale * Q_w)
+        x[t] = F @ x[t - 1] + G * CONTROLS[t - 1] + rng.multivariate_normal(np.zeros(2), scale * Q_w, method="cholesky")
         sd = np.sqrt(R_v[0, 0]) * (OUTLIER_SCALE if heavy_tails and rng.random() < OUTLIER_PROB else 1.0)
         o[t] = (H @ x[t])[0] + sd * rng.standard_normal()
     return x, o
@@ -64,10 +64,10 @@ def kalman_filter(o: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 def particle_filter(o: np.ndarray, heavy_tails: bool, seed: int = SEED) -> np.ndarray:
     """Bootstrap filter: b_{t+1}(x') proportional to Psi(o'|x',a) * integral P(x'|x,a) b_t(x) dx."""
     rng = np.random.default_rng(seed + 1)
-    particles = rng.multivariate_normal(np.zeros(2), P0, N_PARTICLES)
+    particles = rng.multivariate_normal(np.zeros(2), P0, N_PARTICLES, method="cholesky")
     weights, means, sd = np.full(N_PARTICLES, 1.0 / N_PARTICLES), np.zeros((STEPS + 1, 2)), np.sqrt(R_v[0, 0])
     for t in range(1, STEPS + 1):
-        particles = particles @ F.T + G * CONTROLS[t - 1] + rng.multivariate_normal(np.zeros(2), Q_w, N_PARTICLES)
+        particles = particles @ F.T + G * CONTROLS[t - 1] + rng.multivariate_normal(np.zeros(2), Q_w, N_PARTICLES, method="cholesky")
         z = (o[t] - particles[:, 0]) / sd
         lik = np.exp(-0.5 * z**2)
         if heavy_tails:  # the particle filter can carry the true mixture likelihood; the Kalman filter cannot

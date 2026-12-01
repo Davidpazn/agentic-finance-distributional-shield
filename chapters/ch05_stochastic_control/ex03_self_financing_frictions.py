@@ -1,9 +1,10 @@
 """Chapter 5, Self-Financing Dynamics With Frictions: the cash and wealth recursions and the four cost forms.
 
 A daily signal strategy runs through the book's ledger B_t = (1+r_f)B_{t-1} - u_t'S_t - C_t under each
-cost form. Notice that its trading edge before costs disappears after them, and that wealth moves only
-through prices, interest and costs: a ledger that breaks the identity is rejected (the reconciliation gate is
-an extension).
+cost form. Notice that wealth moves only through prices, interest and costs, and that the expected edge
+before costs (closed form) is gone after them: averaged over 100 further paths, no cost form leaves 5% of
+it. One 1,000-day path cannot show this (its edge has a standard deviation of over a third of its mean) and
+can end ahead after costs. A ledger that breaks the identity is rejected (the reconciliation gate is an extension).
 Run: python -m chapters.ch05_stochastic_control.ex03_self_financing_frictions
 """
 from __future__ import annotations
@@ -27,6 +28,7 @@ IC, DOLLARS_PER_NAME = 0.05, 1_000_000.0
 C_PROP, LAMBDA_QUAD, ETA_POW, BETA_POW = 0.001, 1e-5, 5e-4, 0.5
 KAPPA_TRANSIENT, TAU_TRANSIENT = 5e-6, 2.0
 RESIDUAL_TOL = 1e-6
+N_PATHS = 100  # further market paths, seeds SEED + 1 ... SEED + N_PATHS, for the expected edge; illustrative
 
 
 def cost(model: str, u: np.ndarray, S: np.ndarray) -> float:
@@ -40,11 +42,11 @@ def cost(model: str, u: np.ndarray, S: np.ndarray) -> float:
     return 0.0
 
 
-def market_and_strategy() -> tuple[np.ndarray, np.ndarray]:
+def market_and_strategy(seed: int = SEED) -> tuple[np.ndarray, np.ndarray]:
     """Unimpacted prices S0_t (days+1, d) and holdings q_t in shares chosen from a noisy signal."""
-    rng = np.random.default_rng(SEED)
+    rng = np.random.default_rng(seed)
     cov = build_covariance(SYMBOLS)
-    returns = rng.multivariate_normal(np.zeros(len(SYMBOLS)), cov, size=DAYS)
+    returns = rng.multivariate_normal(np.zeros(len(SYMBOLS)), cov, size=DAYS, method="cholesky")
     prices = S0 * np.vstack([np.ones(len(SYMBOLS)), np.cumprod(1.0 + returns, axis=0)])
     signal = returns / np.sqrt(np.diag(cov)) + np.sqrt(1.0 / IC**2 - 1.0) * rng.standard_normal(returns.shape)
     holdings = np.zeros_like(prices)
@@ -52,9 +54,9 @@ def market_and_strategy() -> tuple[np.ndarray, np.ndarray]:
     return prices, holdings
 
 
-def run_ledger(model: str) -> dict[str, np.ndarray]:
+def run_ledger(model: str, seed: int = SEED) -> dict[str, np.ndarray]:
     """The book's self-financing recursion; returns B_t, W_t, C_t, the traded prices S_t and q_t."""
-    unimpacted, q = market_and_strategy()
+    unimpacted, q = market_and_strategy(seed)
     u = np.diff(q, axis=0, prepend=q[:1])  # u_t = q_t - q_{t-1}, with q_0 = 0
     S = unimpacted.copy()
     if model == "transient":  # S_t = S0_t + sum_{s<=t} K(t-s) u_s with K(tau) = kappa exp(-tau / tau_d)
@@ -144,6 +146,26 @@ def cost_comparison() -> list[dict[str, Any]]:
     return out
 
 
+def expected_edge() -> float:
+    """Closed-form expected edge before costs: each of the DAYS-1 daily $1M bets earns sigma IC sqrt(2/pi)."""
+    sigma = np.sqrt(np.diag(build_covariance(SYMBOLS)))
+    return (DAYS - 1) * DOLLARS_PER_NAME * IC * np.sqrt(2.0 / np.pi) * float(sigma.sum())
+
+
+def edge_over_paths(n_paths: int = N_PATHS) -> dict[str, Any]:
+    """Edge before costs on paths SEED+1..SEED+n_paths, and the share of the expected edge left after each cost form."""
+    after = {model: np.zeros(n_paths) for model in COST_MODELS}
+    for k in range(n_paths):
+        for model in COST_MODELS:
+            led = run_ledger(model, seed=SEED + 1 + k)
+            after[model][k] = float(np.sum(led["q"][:-1] * np.diff(led["S"], axis=0)) - np.sum(led["C"]))
+    edge, expected = after["frictionless"], expected_edge()
+    # E[after costs] = E[edge] - E[edge lost]: a path's own edge cancels in its loss, leaving only the costs' noise.
+    lost = {model: (edge - after[model]) / expected for model in COST_MODELS[1:]}
+    left = {model: (1.0 - float(v.mean()), float(v.std(ddof=1) / np.sqrt(n_paths))) for model, v in lost.items()}
+    return {"expected": expected, "mean": float(edge.mean()), "sd": float(edge.std(ddof=1)), "left": left}
+
+
 def tampered_ledger(t_bad: int = 100, amount: float = 10_000.0) -> list[dict[str, Any]]:
     """Book an unexplained gain to cash and wealth: wealth 'appears through accounting convention'."""
     rows = ledger_rows(run_ledger("proportional"))
@@ -154,12 +176,17 @@ def tampered_ledger(t_bad: int = 100, amount: float = 10_000.0) -> list[dict[str
 
 
 def main() -> None:
-    """Print the cost-model table and the two rejected ledgers."""
+    """Print the cost-model table for one path, the expected edge over further paths, and the two rejected ledgers."""
     print(f"{'cost model':13s} {'sum q dS':>11s} {'sum C':>11s} {'after costs':>12s} {'sum r_f B':>10s} {'dW':>11s}"
           "  gate   max residual")
     for r in cost_comparison():
         print(f"{r['model']:13s} {r['trading']:11,.0f} {r['costs']:11,.0f} {r['trading'] - r['costs']:12,.0f}"
               f" {r['interest']:10,.0f} {r['dW']:11,.0f}  {r['status']:6s} {r['max_residual']:.1e}")
+    paths = edge_over_paths()
+    print(f"expected edge before costs (closed form) {paths['expected']:,.0f}; over {N_PATHS} further paths: mean"
+          f" {paths['mean']:,.0f}, s.d. of one path {paths['sd']:,.0f}")
+    print(f"left after costs, as a share of it, mean of {N_PATHS} paths (s.e.): " + ", ".join(
+        f"{model} {left:+.1%} ({se:.1%})" for model, (left, se) in paths["left"].items()))
     bad = reconcile(tampered_ledger())
     print(f"tampered ledger (+$10,000 to cash at t=100) -> {bad.status}: {bad.reason}")
     nan_rows = ledger_rows(run_ledger("quadratic"))
