@@ -55,7 +55,7 @@ Like the notebooks, the examples are offline and deterministic: synthetic data, 
 
 ## Skills and hooks (`harness/`)
 
-The same rule, inside an agent harness. [`harness/README.md`](harness/README.md) shows Claude Code hooks that put the shield in front of a paper execution adapter (the shield's allow, escalate and reject become the harness's allow, ask and deny), a guard on the deterministic core, a hash-chained record of tool calls, and three Agent Skills in [`harness/skills/`](harness/skills/) that hand risk numbers to deterministic scripts. The hooks are opt-in, and the README explains why project hooks are a control on ordinary behaviour rather than a security boundary; read it before copying them.
+The same rule, inside an agent harness. [`harness/README.md`](harness/README.md) shows Claude Code hooks that put the shield in front of a paper execution adapter (the shield's allow, escalate and reject become the harness's allow, ask and deny), a guard on the deterministic core, a hash-chained record of tool calls, and five Agent Skills in [`harness/skills/`](harness/skills/) that hand risk numbers, model-risk triage and production-readiness checks to deterministic scripts; two of them show a skill's whole anatomy, with `references/`, `scripts/` and `assets/`. The hooks are opt-in, and the README explains why project hooks are a control on ordinary behaviour rather than a security boundary; read it before copying them.
 
 ## Quickstart
 
