@@ -74,8 +74,8 @@ adapter executes a rejected trade pass         FAIL         pass         pass   
 idempotency keys ignored          pass         pass         pass         FAIL         FAIL
 # ex08_committee_negotiation
 C_t: forward True | Pi_t: reject (Single-symbol exposure 14.20% exceeds limit 10.00%.)
-2            45.0M   1.30%   1.63%  11.76%  refused: raises VaR95, CVaR95, P(L>l_max), weight, gross, ADV-
-4            18.0M   1.20%   1.50%   9.56%  monotone                                            allow
+2            45.0M   1.30%   1.63%  11.76%  refused: raises VaR95, CVaR95, P(L>l_max), weight, gross, ADV  -
+4            18.0M   1.20%   1.50%   9.56%  monotone                                                       allow
 # ex09_control_files
 as built: go
 reference feed drops GME: no-go

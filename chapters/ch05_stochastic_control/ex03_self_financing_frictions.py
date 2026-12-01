@@ -3,8 +3,9 @@
 A daily signal strategy runs through the book's ledger B_t = (1+r_f)B_{t-1} - u_t'S_t - C_t under each
 cost form. Notice that wealth moves only through prices, interest and costs, and that the expected edge
 before costs (closed form) is gone after them: averaged over 100 further paths, no cost form leaves 5% of
-it. One 1,000-day path cannot show this (its edge has a standard deviation of over a third of its mean) and
-can end ahead after costs. A ledger that breaks the identity is rejected (the reconciliation gate is an extension).
+it. One 1,000-day path cannot show this and can end ahead after costs: its edge has a standard deviation of
+over a third of its mean, and its quadratic, power-law and transient costs vary from path to path as much.
+A ledger that breaks the identity is rejected (the reconciliation gate is an extension).
 Run: python -m chapters.ch05_stochastic_control.ex03_self_financing_frictions
 """
 from __future__ import annotations

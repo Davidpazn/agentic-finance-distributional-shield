@@ -41,8 +41,9 @@ python -m pytest chapters/ch08_tool_use -q    # 121 tests, about 10 s
 
 ## Expected output (abridged)
 
-ex04's exits sit within a few hundred dollars of the VaR limit, so their number can differ on another
-numpy or BLAS build; the tests pin what must hold everywhere (exits only at that margin, none when buffered).
+ex04's exits sit just above the VaR limit, within the shield's Monte Carlo error (up to about 1.7% of the
+limit here), so their number depends on the seeds and the sample size; the tests pin what must hold for any
+of them (exits only at that margin, none when buffered).
 ex02's byte counts depend on the pydantic version's JSON Schema output; its tests check ratios.
 
 ```

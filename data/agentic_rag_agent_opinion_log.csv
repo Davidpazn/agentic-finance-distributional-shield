@@ -13,7 +13,7 @@ Q003,DistributionalRiskAgent,answer,0.88,Risk status: shield_allowed
 Q003,ComplianceAgent,support,0.86,Do not bypass shield; include governance caveat.
 Q004,RetrieverAgent,support,0.2165,Top retrieval score 0.2165; threshold 0.12.
 Q004,EvidenceQualityAgent,support,0.9,Source diversity 2 (minimum 2); evidence is sufficiently grounded.
-Q004,DistributionalRiskAgent,escalate,0.88,Risk status: contradictory_evidence
+Q004,DistributionalRiskAgent,escalate,0.88,Risk status: conditional_acceptance
 Q004,ComplianceAgent,support,0.86,Do not bypass shield; include governance caveat.
 Q005,RetrieverAgent,support,0.2458,Top retrieval score 0.2458; threshold 0.12.
 Q005,EvidenceQualityAgent,support,0.9,Source diversity 2 (minimum 2); evidence is sufficiently grounded.

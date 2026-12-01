@@ -39,6 +39,9 @@ From the repository root (each example runs in about a second, the tests in abou
 
 ## Expected output (excerpts)
 
+The packet's audit link and the replay's decision ids are content hashes of floating-point figures, so their
+digits can differ on another BLAS build; the statuses beside them do not.
+
 ```
 # ex01_migration_roadmap
   4. Insert Shields and Observability   missing: causal_logging

@@ -206,11 +206,12 @@ def main() -> None:
         print("C_t: forward False | nothing reaches Pi_t, nothing is negotiated")
         return
     print(f"C_t: forward True | Pi_t: {s['verdict'].status} ({s['verdict'].reason})")
-    print(f"\n{'round':<7}{'offer':>11}{'VaR95':>8}{'CVaR95':>8}{'weight':>8}  {'step':<52}shield")
+    width = max(len(r.step) for r in s["rounds"]) + 2  # the step column fits its longest entry
+    print(f"\n{'round':<7}{'offer':>11}{'VaR95':>8}{'CVaR95':>8}{'weight':>8}  {'step':<{width}}shield")
     for r in s["rounds"]:
         offer = f"{r.notional / 1e6:.1f}M" if r.notional is not None else "-"
         cells = "".join(f"{r.risks[k]:>8.2%}" if r.risks else f"{'-':>8}" for k in ("VaR95", "CVaR95", "weight"))
-        print(f"{r.round_index:<7}{offer:>11}{cells}  {r.step:<52}{r.shield_status}")
+        print(f"{r.round_index:<7}{offer:>11}{cells}  {r.step:<{width}}{r.shield_status}")
     terms = s["accepted"].binding_terms if s["accepted"] else {}
     print(f"final, re-evaluated by the same shield: {s['final'].status} | terms {terms}")
 
