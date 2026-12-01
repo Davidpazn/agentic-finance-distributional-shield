@@ -7,7 +7,10 @@ fail-closed gate chain the book calls B3: restricted list, desk notional, risk
 universe, long-only, gross exposure, concentration, liquidity/ADV, then the
 Monte-Carlo VaR / CVaR / tail-probability checks. Every branch fails closed, and
 the catch-all at the end turns any unexpected error into a reject rather than a
-silent allow. Ported in semantics from the giant distributional-shield notebook.
+silent allow. Hard rejects always come before soft escalations: a liquidity breach
+that only escalates is reported after the distributional checks have run, so it can
+never hide a tail-probability reject. Ported in semantics from the giant
+distributional-shield notebook.
 """
 from __future__ import annotations
 
@@ -308,29 +311,27 @@ class DistributionalRiskShield:
                 )
 
             evaluated_rules.append("LIQUIDITY_ADV_CHECK")
+            liquidity_reason: Optional[str] = None
             if trade_adv_fraction is None:
                 # Fail closed: a tradable symbol with no usable ADV estimate cannot
                 # have its liquidity verified, so it is never silently waved through.
-                status = "escalate" if self.policy.escalate_on_liquidity else "reject"
+                liquidity_reason = f"No usable ADV estimate for {proposal.symbol}; liquidity cannot be verified."
+            elif trade_adv_fraction > self.policy.max_adv_fraction:
+                liquidity_reason = (
+                    f"Trade consumes {trade_adv_fraction:.2%} of ADV, above "
+                    f"limit {self.policy.max_adv_fraction:.2%}."
+                )
+            if liquidity_reason is not None and not self.policy.escalate_on_liquidity:
                 return DistributionalShieldDecision(
                     audit_id=audit_id,
-                    status=status,
-                    reason=f"No usable ADV estimate for {proposal.symbol}; liquidity cannot be verified.",
+                    status="reject",
+                    reason=liquidity_reason,
                     deterministic_rules=evaluated_rules,
                     proposal_payload=payload,
                 )
-            if trade_adv_fraction > self.policy.max_adv_fraction:
-                status = "escalate" if self.policy.escalate_on_liquidity else "reject"
-                return DistributionalShieldDecision(
-                    audit_id=audit_id,
-                    status=status,
-                    reason=(
-                        f"Trade consumes {trade_adv_fraction:.2%} of ADV, above "
-                        f"limit {self.policy.max_adv_fraction:.2%}."
-                    ),
-                    deterministic_rules=evaluated_rules,
-                    proposal_payload=payload,
-                )
+            # A liquidity breach that only escalates is held back until the hard
+            # distributional checks below have run: a soft escalation must never
+            # hide a hard reject, or a human approving it would approve a breach.
 
             evaluated_rules.extend([
                 "DISTRIBUTIONAL_VAR_CHECK",
@@ -372,7 +373,17 @@ class DistributionalRiskShield:
                     proposal_payload=payload,
                 )
 
-            # Soft risk escalation after hard rejects.
+            # Soft risk escalation after hard rejects, liquidity first as in the gate order.
+            if liquidity_reason is not None:
+                return DistributionalShieldDecision(
+                    audit_id=audit_id,
+                    status="escalate",
+                    reason=liquidity_reason,
+                    deterministic_rules=evaluated_rules,
+                    distributional_report=risk_report,
+                    proposal_payload=payload,
+                )
+
             if risk_report.cvar_95 > self.policy.max_cvar_95:
                 return DistributionalShieldDecision(
                     audit_id=audit_id,

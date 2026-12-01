@@ -1,9 +1,17 @@
 # Python
 __pycache__/
 *.py[cod]
-.venv*/
+.venv*
 venv/
 .ipynb_checkpoints/
+.pytest_cache/
+
+# Paper blotter, pending tickets and audit chains written by harness/ (local state)
+.harness-state/
+
+# Claude Code: .claude/skills (a link to harness/skills) is shared; local worktrees and personal settings are not
+.claude/worktrees/
+.claude/settings.local.json
 
 # Notebook execution scratch
 .nbexec-scratch/
