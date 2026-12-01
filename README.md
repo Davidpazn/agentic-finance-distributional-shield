@@ -79,6 +79,8 @@ make test-chapters    # the tests of every chapter example and notebook
 make verify-manifest  # check data/*.csv against data/MANIFEST.sha256
 ```
 
+CI runs all of them on Python 3.9 and 3.12 for every pull request. Changes reach `main` only through reviewed pull requests; see [CONTRIBUTING.md](CONTRIBUTING.md), and report security problems privately as [SECURITY.md](SECURITY.md) describes.
+
 `make test` followed by `make reproduce` is the evidentiary path the book names; see [`experiments/README.md`](experiments/README.md). `requirements.txt` gives minimum versions, and `requirements.lock` records the exact environment the tests were run on (Python 3.12). The whole suite also passes on Python 3.9 with the minimum versions.
 
 ## Sample data (`data/`)
