@@ -1,0 +1,9 @@
+# Keeps the SHA-pinned GitHub Actions current. Python dependencies are minimum versions the book
+# documents, so they are not bumped here; Dependabot security updates still cover them.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    target-branch: develop

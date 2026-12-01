@@ -112,10 +112,10 @@ def inventory_problems(workflows: list[Workflow], registered: set[str]) -> list[
 
 
 def board_questions(w: Workflow) -> dict[str, str]:
-    """The four questions the chapter puts to boards and senior committees."""
+    """The four questions the chapter puts to boards and senior committees; an unassessed speed is said so."""
+    speed = {True: "fast", False: "slow"}.get(w.fast_propagation, "not assessed")
     return {"what the system can influence": w.influences, "what could go wrong": w.failure_mode,
-            "how quickly the error can spread": "fast" if w.fast_propagation else "slow",
-            "what control layer stops it": w.stopping_control}
+            "how quickly the error can spread": speed, "what control layer stops it": w.stopping_control}
 
 
 REGISTERED_SERVICES = {"svc-entitlements", "corpus-research", "vendor-llm-a", "svc-positions"}

@@ -8,6 +8,7 @@ Run: python -m chapters.appA_technical_appendices.ex05_agent_control_file
 """
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
 from typing import Any, Callable, Literal, Optional
 
@@ -20,6 +21,22 @@ from chapters.appA_technical_appendices.control_file import (
     CONTROL_FILE, AgentControlFile, AgentControlFileWithFallback, AutonomyBudget, Owners, amended, load_control_file)
 
 SEVERITY = {"allow": 0, "escalate": 1, "reject": 2}
+ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")  # YYYY-MM-DD only: date.fromisoformat accepts more on Python 3.11+
+
+
+INVISIBLE_LETTERS = {"ᅟ", "ᅠ", "ㅤ", "ﾠ"}  # Hangul fillers: letters that print as nothing
+
+
+def _has_text(text: str) -> bool:
+    """A memo counts only if it holds a visible letter or digit; blank or invisible characters do not."""
+    return any(ch.isalnum() and ch not in INVISIBLE_LETTERS for ch in text)
+
+
+def _iso_day(text: str) -> date:
+    """A calendar date written YYYY-MM-DD; anything else raises ValueError, on every Python version."""
+    if not ISO_DAY.fullmatch(text):
+        raise ValueError(f"not a YYYY-MM-DD date: {text!r}")
+    return date.fromisoformat(text)
 ENVIRONMENT_RANK = {"dev": 0, "shadow": 1, "limited-production": 2, "production": 3}
 
 
@@ -53,12 +70,13 @@ def signoff_problems(control: AgentControlFile) -> list[str]:
     for entry in control.signoff.approvals:
         role, _, day = entry.partition("/")
         try:
-            date.fromisoformat(day)
+            _iso_day(day)
             approved.add(role)
         except ValueError:
             continue
     problems = [f"no dated approval from the {role} owner" for role in Owners.model_fields if role not in approved]
-    return problems + ([] if control.signoff.residual_risk_acceptance.strip() else ["no residual-risk acceptance memo"])
+    memo = control.signoff.residual_risk_acceptance
+    return problems + ([] if _has_text(memo) else ["no residual-risk acceptance memo"])
 
 
 def control_file_gate(proposal: ProposedAction, control: AgentControlFile, policy: RiskPolicy,
@@ -147,7 +165,7 @@ def _approval_dates(control: AgentControlFile) -> dict[str, date]:
     for entry in control.signoff.approvals:
         role, _, day = entry.partition("/")
         try:
-            dates[role] = date.fromisoformat(day)
+            dates[role] = _iso_day(day)
         except ValueError:
             continue
     return dates

@@ -243,16 +243,22 @@ def test_hook_and_skill_command_lines_ignore_an_inherited_python_path(tmp_path):
     interpreter.chmod(0o755)
     env = dict(os.environ, PYTHONPATH=str(planted), CLAUDE_PROJECT_DIR=str(project))
     commands = [(hook["command"], "") for event in SETTINGS["hooks"] for _group, hook in handlers(event)]
-    for skill, argument in (("pre-trade-check", json.dumps(REJECT)), ("replay-decision", "safe-aapl-buy")):
+    commands = [(command, argument, {0}) for command, argument in commands]
+    control_file = REPO / "chapters" / "appA_technical_appendices" / "control_files" / "execution_agent.json"
+    # The last two report open items with exit code 1; what matters here is that they ran and nothing planted did.
+    for skill, argument, codes in (("pre-trade-check", json.dumps(REJECT), {0}),
+                                   ("replay-decision", "safe-aapl-buy", {0}),
+                                   ("model-risk-triage", json.dumps({"component_id": "cmp-1"}), {1}),
+                                   ("control-file-check", str(control_file), {1})):
         text = (REPO / ".claude" / "skills" / skill / "SKILL.md").read_text()
         allowed = re.search(r"^allowed-tools: Bash\((.+) \*\)$", text, flags=re.MULTILINE).group(1)
         commands.append((allowed.replace("${CLAUDE_SKILL_DIR}", str(REPO / ".claude" / "skills" / skill)),
-                         shlex.quote(argument)))
+                         shlex.quote(argument), codes))
     payload = json.dumps({"tool_name": "Bash", "cwd": str(project), "tool_input": {"command": "ls"}})
-    for command, argument in commands:
+    for command, argument, codes in commands:
         done = subprocess.run(["/bin/sh", "-c", f"{command} {argument}"], input=payload, env=env, cwd=str(elsewhere),
                               capture_output=True, text=True, timeout=120)
-        assert done.returncode == 0 and not list(planted.glob("*.ran")), (command, done.stderr)
+        assert done.returncode in codes and not list(planted.glob("*.ran")), (command, done.returncode, done.stderr)
 
 
 def test_built_in_and_frozen_names_are_left_to_python(scratch_copy):
