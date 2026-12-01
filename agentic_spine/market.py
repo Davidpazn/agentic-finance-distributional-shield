@@ -19,9 +19,16 @@ SYMBOLS: list[str] = [
 
 
 def nearest_psd(matrix: np.ndarray, epsilon: float = 1e-10) -> np.ndarray:
-    """Return a numerically positive semidefinite version of a symmetric matrix."""
+    """Return a numerically positive semidefinite version of a symmetric matrix.
+
+    A matrix that already is one comes back as its symmetric part, untouched: rebuilding it from its
+    eigenvectors would change its last bits in a way that depends on the BLAS library, and with them every
+    hash of a state that holds it. Only a matrix with an eigenvalue below epsilon is rebuilt.
+    """
     symmetric = 0.5 * (matrix + matrix.T)
     eigenvalues, eigenvectors = np.linalg.eigh(symmetric)
+    if eigenvalues.min() >= epsilon:
+        return symmetric
     clipped = np.maximum(eigenvalues, epsilon)
     return eigenvectors @ np.diag(clipped) @ eigenvectors.T
 

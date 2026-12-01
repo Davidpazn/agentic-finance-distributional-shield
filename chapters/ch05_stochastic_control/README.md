@@ -55,8 +55,8 @@ malformed belief: variance=nan              -                  -   reject  faile
    own $3.0bn  Sharpe predicted=1.00  realised=0.39  theory=0.40  drift bias=-0.060
 # ex03_self_financing_frictions
 cost model       sum q dS       sum C  after costs  sum r_f B          dW  gate   max residual
-frictionless    6,468,011           0    6,468,011  2,341,455   8,809,466  allow  3.3e-16
-proportional    6,468,011   5,026,034    1,441,977  1,919,842   3,361,819  allow  3.8e-16
+frictionless    6,468,011           0    6,468,011  2,341,455   8,809,466  allow  3.6e-16
+proportional    6,468,011   5,026,034    1,441,977  1,919,842   3,361,819  allow  3.2e-16
 expected edge before costs (closed form) 5,220,918; over 100 further paths: mean 5,126,311, s.d. of one path 1,956,058
 left after costs, as a share of it, mean of 100 paths (s.e.): proportional +3.1% (0.2%), quadratic -443.7% (168.8%), power_law -63.3% (21.0%), transient -277.8% (116.5%)
 tampered ledger (+$10,000 to cash at t=100) -> reject: self-financing identity broken at t=100

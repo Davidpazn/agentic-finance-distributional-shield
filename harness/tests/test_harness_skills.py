@@ -211,7 +211,7 @@ def test_unknown_case_fails_closed(run_script):
 
 @pytest.mark.parametrize("old, new, differs, exit_code", [
     ("GME,BUY,250000.0,True,reject,False", "GME,BUY,250000.0,True,allow,True", ("status", "committed"), 1),
-    ("00dee514a0f5", "ffffffffffff", ("state_hash",), 0),      # reported, and not decisive: see the script
+    ("0cc70dd7647e", "ffffffffffff", ("state_hash",), 0),      # reported, and not decisive: see the script
     (",20260131,", ",7,", ("metrics",), 0),                    # another seed: same decision, other risk numbers
     ("Core teaching policy@0c4fc38b", "Core teaching policy@00000000", ("policy_version",), 1),
 ])
