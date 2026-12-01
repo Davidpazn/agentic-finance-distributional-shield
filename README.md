@@ -112,6 +112,7 @@ All CSVs are synthetic simulation output from a verified end-to-end run of the A
 ├── data/             # sample CSV audit logs + RAG corpus from a verified run, with a hash manifest
 ├── docs/             # per-extension design notes
 ├── tests/            # execution-spine assertions and cross-chapter consistency checks
+├── LICENSE           # MIT
 ├── Makefile          # test, reproduce, test-chapters, test-harness, verify-manifest
 ├── requirements.txt  # minimum versions
 ├── requirements.lock # the exact environment the tests ran on
@@ -129,3 +130,7 @@ All CSVs are synthetic simulation output from a verified end-to-end run of the A
 - **Agents advise, shields decide** — neither the committee nor the negotiators can override deterministic or distributional gates.
 - **Everything is audited** — every evaluation, vote, offer, and verdict lands in a typed CSV log.
 - **RAG explains, never executes** — answers must cite retrieved evidence and fail closed when it is weak.
+
+## License
+
+The code, notebooks and data in this repository are released under the [MIT License](LICENSE), © 2026 Miquel Noguer i Alonso and David Pacheco Aznar.
