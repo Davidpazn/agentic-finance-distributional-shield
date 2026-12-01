@@ -60,10 +60,18 @@ RED_LINE = [  # The Red-Line Test: ten questions before production
 Triage = Literal["reject", "assistive", "recommend", "act_under_budget"]
 
 
+INVISIBLE_LETTERS = {"ᅟ", "ᅠ", "ㅤ", "ﾠ"}  # Hangul fillers: letters that print as nothing
+
+
+def given(value: Optional[str]) -> bool:
+    """An answer counts as given only if it holds a visible letter or digit; None, blank and invisible text do not."""
+    return isinstance(value, str) and any(ch.isalnum() and ch not in INVISIBLE_LETTERS for ch in value)
+
+
 class VersionInputs(BaseModel):
     """The eight things whose change is assessed for materiality."""
 
-    model_config = {"extra": "forbid"}
+    model_config = {"extra": "forbid", "protected_namespaces": ()}  # `model_version` is a field, not pydantic's
 
     model_version: str
     prompt_template: str
@@ -86,7 +94,7 @@ def triage(intake: dict[str, str], enumerable: bool, constraints_specifiable: bo
     """One reading of the triage questions: missing basics reject; weaker answers cap the outcome."""
     basics = ["Decision being delegated", "Capital or client impact", "Fallback behavior", "Business owner",
               "Technical owner"]
-    if any(not intake.get(field) for field in basics) or not replayable:
+    if any(not given(intake.get(field)) for field in basics) or not replayable:
         return "reject"
     if not constraints_specifiable:
         return "assistive"
@@ -134,8 +142,9 @@ class ReadinessMemo(BaseModel):
 def readiness(outcome: Triage, control_file: dict[str, str], evidence: dict[str, Optional[str]],
               version: VersionInputs) -> ReadinessMemo:
     """Go/no-go: reject on triage, remediate on any gap, otherwise approve bound to this version."""
-    blockers = [f"control file: {title}" for title, key in CONTROL_FILE_SECTIONS.items() if not control_file.get(key)]
-    blockers += [f"red line: {q}" for q in RED_LINE if not evidence.get(q)]
+    blockers = [f"control file: {title}" for title, key in CONTROL_FILE_SECTIONS.items()
+                if not given(control_file.get(key))]
+    blockers += [f"red line: {q}" for q in RED_LINE if not given(evidence.get(q))]
     if outcome == "reject":
         decision, blockers = "reject", ["triage: reject"] + blockers
     elif blockers:

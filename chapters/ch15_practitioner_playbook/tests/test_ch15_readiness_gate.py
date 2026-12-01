@@ -66,6 +66,19 @@ def test_any_gap_is_a_production_blocker(evidence: dict) -> None:
     assert readiness("reject", CONTROL_FILE, filled, VERSION).executive_decision == "reject"
 
 
+def test_blank_text_is_not_evidence(evidence: dict) -> None:
+    args = {"enumerable": True, "constraints_specifiable": True, "replayable": True, "bounded_actions": True}
+    assert triage(INTAKE | {"Business owner": "   "}, **args) == "reject"
+    filled = evidence | {RED_LINE[3]: "report"}
+    memo = readiness("act_under_budget", CONTROL_FILE, filled | {RED_LINE[3]: " \t"}, VERSION)
+    assert memo.blockers == [f"red line: {RED_LINE[3]}"]
+    memo = readiness("act_under_budget", CONTROL_FILE | {"monitoring": "  "}, filled, VERSION)
+    assert memo.blockers == ["control file: Monitoring metrics, dashboards, and alert thresholds"]
+    for invisible in ("⠀", "ㅤ", "​", "ﾠᅟ"):   # print as nothing, survive str.strip()
+        memo = readiness("act_under_budget", CONTROL_FILE, filled | {RED_LINE[3]: invisible}, VERSION)
+        assert memo.blockers == [f"red line: {RED_LINE[3]}"], repr(invisible)
+
+
 def test_approval_is_bound_to_a_version(evidence: dict) -> None:
     filled = evidence | {RED_LINE[3]: "report"}
     memo = readiness("act_under_budget", CONTROL_FILE, filled, VERSION)

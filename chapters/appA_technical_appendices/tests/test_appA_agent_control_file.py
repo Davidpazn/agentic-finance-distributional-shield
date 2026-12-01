@@ -105,11 +105,21 @@ def test_exhausted_budget_rejects(setting):
                                "compliance/2026-01-30"]}, "no dated approval from the business owner"),
     ("signoff", {"residual_risk_acceptance": ""}, "no residual-risk acceptance memo"),
     ("signoff", {"residual_risk_acceptance": "   "}, "no residual-risk acceptance memo"),
+    ("signoff", {"residual_risk_acceptance": "ㅤ⠀​"}, "no residual-risk acceptance memo"),
     ("shields", {"rule_set_version": "Core teaching policy@00000000"}, "control file pins shield"),
 ])
 def test_unsigned_or_mismatched_control_file_fails_closed(setting, section, changes, reason):
     outcome = route(setting, amended(setting[0], section, **changes))
     assert outcome.route == "reject" and any(reason in r for r in outcome.reasons)
+
+
+@pytest.mark.parametrize("day", ["20260128", "2026-W05-3", "2026-028", "2026-01-28T09:00"])
+def test_an_approval_is_dated_only_by_yyyy_mm_dd_on_every_python(setting, day):
+    # date.fromisoformat accepts all four on Python 3.11+ and none on 3.9; the sign-off must not depend on that.
+    approvals = [f"business/{day}", "technical/2026-01-28", "model_risk/2026-01-29", "compliance/2026-01-30"]
+    control = amended(setting[0], "signoff", approvals=approvals)
+    assert ex05.signoff_problems(control) == ["no dated approval from the business owner"]
+    assert "business" not in ex05._approval_dates(control)
 
 
 def test_unusable_control_file_fails_closed_with_the_exception_type(setting, tmp_path):
