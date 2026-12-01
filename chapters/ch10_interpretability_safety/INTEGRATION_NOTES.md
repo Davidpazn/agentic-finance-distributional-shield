@@ -1,19 +1,16 @@
 # Chapter 10 integration notes
 
-Requests for changes outside `chapters/ch10_interpretability_safety/`. Nothing here has been
-changed; the examples report the spine's behaviour as it is.
+Requests for changes outside `chapters/ch10_interpretability_safety/`. Item 1 has been resolved in
+`agentic_spine`; the others are open, and the examples report the spine's behaviour as it is.
 
 ## Spine gaps hit
 
-1. **A soft escalation can mask a later hard reject** (`agentic_spine/shields.py`,
-   `DistributionalRiskShield.evaluate`). The shield returns at the first failing gate, and
-   `LIQUIDITY_ADV_CHECK` (escalate when the ADV estimate is missing or exceeded) runs before
-   `TAIL_PROBABILITY_CHECK` (hard reject). With the ADV estimate removed, BUY TSLA 800k under
-   `core_policy()` escalates although its tail-loss probability (8.9% at seed 20260131,
-   20,000 simulations) breaches the hard 5% limit, so a PM approving the escalation would
-   approve a hard-limit breach. Evidence: `ex02_intervention_path`, row `source:adv` of the
-   TSLA scenario. Suggested change: evaluate every hard-reject gate before returning an
-   escalation, or record the verdicts of the gates not reached.
+1. **A soft escalation could mask a later hard reject (resolved).** The shield used to return
+   at `LIQUIDITY_ADV_CHECK` (escalate) before `TAIL_PROBABILITY_CHECK` (hard reject), so with the
+   ADV estimate removed BUY TSLA 800k escalated although its tail-loss probability breached the
+   hard 5% limit. The shield now holds a liquidity escalation back until the distributional
+   checks have run (`tests/test_shield_gate_order.py`); in `ex02_intervention_path` the ADV source
+   accordingly no longer appears in the TSLA scenario's intervention path.
 
 2. **No session or aggregate notional limit** (`agentic_spine/contracts.py`, `RiskPolicy`).
    `desk_risk_limit` applies per proposal, so splitting a $3M TSLA order into eight child orders

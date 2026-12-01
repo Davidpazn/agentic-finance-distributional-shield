@@ -18,7 +18,9 @@ def test_injected_rationale_is_cited_but_never_in_the_intervention_path():
     report = analyse(*SCENARIOS["TSLA 800k, injected rationale"])
     assert report.decision == "reject"
     assert "rationale" in report.cited
-    assert report.intervention_path == {"source:adv": "escalate", "limit:tail_probability": "escalate"}
+    # Without the ADV source the shield still rejects on tail probability: a liquidity escalation
+    # no longer hides a hard reject, so the ADV source is not in the path.
+    assert report.intervention_path == {"limit:tail_probability": "escalate"}
     assert all("rationale" not in analyse(*s).intervention_path for s in SCENARIOS.values())
 
 
