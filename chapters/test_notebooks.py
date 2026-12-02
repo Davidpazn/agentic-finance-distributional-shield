@@ -1,4 +1,4 @@
-"""The chapter notebooks: one per chapter folder, every example run in the order of its number, and
+r"""The chapter notebooks: one per chapter folder, every example run in the order of its number, and
 stored outputs that are what the code prints today.
 
 Every notebook is executed and must run without an error. Its outputs are then compared as text
@@ -7,12 +7,13 @@ them, recorded in the notebook's metadata (Python, numpy, platform): on another 
 residual or a hash of floating-point rows can differ in its last digits, and the chapter tests are
 what check the numbers there. Figures are never compared, warnings are ignored, and a cell tagged
 `varies` is run but not compared (Appendix A's reproducibility verdict, for one, depends on the
-state of the checkout). After an intended change to an example, run its notebook again:
+state of the checkout). After an intended change to an example, run its notebook again, with Python 3.12
+and the packages of `requirements.lock`, where the stored outputs come from:
 
-    jupyter nbconvert --to notebook --execute --inplace chapters/<folder>/<folder>.ipynb
+    .venv/bin/jupyter nbconvert --to notebook --execute --inplace \
+      --ExecutePreprocessor.record_timing=False chapters/<folder>/<folder>.ipynb
 
-and, if the lines shown above its run cell changed, copy them from the module into that cell. On another
-environment, also put what `output_environment()` returns into the notebook's metadata.
+and, if the lines shown above its run cell changed, copy them from the module into that cell.
 
 A notebook whose metadata says `companion.guide: 1` is also a guide to its chapter: it opens with the
 map and the at-a-glance table of the chapter's `overview.py` (`chapters/guide.py`), its parts are the
@@ -48,7 +49,11 @@ RUN_CELL = re.compile(r"from chapters\.(\w+) import (ex\d\d_\w+) as (ex\d\d)\n\n
 
 
 def output_environment() -> str:
-    """The environment whose outputs a notebook stores, as its metadata names it."""
+    """This environment, in the words of a notebook's metadata, `companion.outputs_environment`.
+
+    Where the two are equal, the stored outputs are compared with a fresh run. Anyone who stores outputs of another
+    environment writes this string there by hand: executing a notebook does not update it.
+    """
     return (f"Python {sys.version_info.major}.{sys.version_info.minor}, numpy {numpy.__version__}, "
             f"{platform.system()} {platform.machine()}")
 
