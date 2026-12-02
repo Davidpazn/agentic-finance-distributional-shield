@@ -48,6 +48,8 @@ Each chapter's notebook, `chapters/<folder>/<folder>.ipynb`, is committed with i
    ```
 
    Without the last option every cell gets a time stamp. Figures are drawn again in your machine's fonts; no test compares them. Appendix A's notebook also prints whether the checkout is clean, so commit your change before you execute that one.
+
+   The notebook's metadata records the environment of its outputs (`companion.outputs_environment`: Python, numpy and platform), and executing does not update it. If you ran it in another one, for example on Linux, write yours there; `output_environment()` in `chapters/test_notebooks.py` returns the string.
 2. The lines under "What decides" are a copy of the module's lines, and executing does not update them. If you changed one, edit the copy by hand, in the markdown cell above the example's run cell. The test holds the copy to the module; its message names the example and says "show the module's lines as they are now".
 
 The map, the table of the examples at a glance and the closing table need no editing: `overview.py` in the chapter's folder computes them when the notebook runs. If your change makes a claim of the closing table false, the tests fail.

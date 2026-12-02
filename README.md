@@ -233,7 +233,7 @@ The skills are live in any Claude Code session started in this repository. The h
 
 ## Design principles
 
-- **Fail closed.** Malformed input and unknown symbols are rejected. With the default policy, any constraint breach gives reject or escalate, never silent execution; turning off [a switch](#the-policys-limits-and-switches) can change that.
+- **Fail closed.** Malformed input and unknown symbols are rejected. With the default policy, any constraint breach gives reject or escalate, never silent execution. In a policy of your own, turning off [a switch](#the-policys-limits-and-switches) can change that.
 - **Risk is a property of the resulting portfolio**, not of the trade in isolation: the shields evaluate $w_t + a_t$.
 - **Agents advise, shields decide.** Neither the committee nor the negotiators can override the deterministic or distributional gates.
 - **Everything is audited.** Every vote, offer and final verdict lands in a typed log.
