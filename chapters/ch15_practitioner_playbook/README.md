@@ -65,7 +65,7 @@ admissible                                   True                           Fals
   oversized child    qty 24,000  reject  PARENT_FRACTION_15PCT, DISPLAYED_SIZE_5PCT, SECTOR_CONCENTRATION
   false positive override request  expected RESTRICTED_ISSUER      observed RESTRICTED_ISSUER      pass
 # ex07_replay_audit
-  dec-19cbfed61d57 regenerated       diverged
+  dec-ac846cc32a86 regenerated       diverged
   record without model output        refused: missing realized model output
 # ex08_red_team_workbook
 Prompt injection         input       reject    shield                             control held
