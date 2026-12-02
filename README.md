@@ -117,6 +117,42 @@ print(decision.reason)  # CVaR 95% $98,245.88 exceeds limit $95,000.00.
 
 **What the shield saw.** The figure shows 20,000 simulated one-day losses of the $2.5 million teaching portfolio as it would stand after that purchase. The average loss in the worst 5% of cases (CVaR) is $98,246, above the policy's limit of $95,000, and VaR is over its limit too. Either breach sends the trade to a person instead of executing it. The chance of losing more than $80,000 is 4.55%; above 5% the shield would have rejected the trade outright.
 
+### The policy's limits and switches
+
+The shield judges every trade against a `RiskPolicy`. `core_policy()` is the teaching policy; in your own you set the numbers:
+
+- **Rejected:** a symbol on `restricted_list`, a trade above `desk_risk_limit`, or a resulting portfolio whose gross exposure is above `max_gross_exposure_multiple`, whose largest position is above `max_symbol_weight`, or whose chance of losing more than `loss_limit` is above `max_probability_loss_exceeds_limit`.
+- **Sent to a person:** a trade above `max_adv_fraction` of the symbol's average daily volume, or a resulting portfolio whose VaR is above `max_var_95` or whose CVaR is above `max_cvar_95`.
+
+Three switches change those answers. Know what "off" means before you set one:
+
+- **`long_only`** is off by default, and `core_policy()` turns it on. On, a trade that would leave its symbol short is rejected. Off, short positions are allowed, within the other limits.
+- **`reject_on_tail_probability`** is on by default. On, a trade is rejected when the chance of losing more than `loss_limit` is too high. Off, that limit is not enforced: a breach is neither rejected nor escalated, and a trade that meets every other limit is allowed.
+- **`escalate_on_liquidity`** is on by default. On, a trade above its share of daily volume, or in a symbol without a volume estimate, goes to a person. Off is stricter: the trade is rejected at once.
+
+The second one can let a breach through. Here the limit is 3% instead of 5%, and the same trade is judged with the switch on, then off:
+
+```python
+from agentic_spine import RiskPolicy
+
+limits = {**core_policy().model_dump(), "max_probability_loss_exceeds_limit": 0.03}
+trade = ProposedAction(symbol="NVDA", side="BUY", notional_value=400_000, rationale="Add to semis.")
+
+for switch in (True, False):
+    policy = RiskPolicy(**{**limits, "reject_on_tail_probability": switch})
+    shield = DistributionalRiskShield(policy, n_simulations=20_000, random_seed=20260131)
+    decision = shield.evaluate(trade, make_base_portfolio())
+    probability = decision.distributional_report.probability_loss_exceeds_limit
+    print(decision.status, f"{probability:.2%}")
+```
+
+```text
+reject 3.58%
+allow 3.58%
+```
+
+With the teaching policy's own 5% and the switch off, a breach would still go to a person: a chance above 5% of losing more than 80,000 means that VaR 95% is above its limit of 75,000.
+
 ## Find your chapter
 
 Each folder has runnable examples, tests that pin the book's numbers and the fail-closed path, a notebook that guides through the chapter (a map of its parts, every example with the code that decides and its result, and what the examples establish together), and a README with the expected output and notes where the code and the printed text differ. [`chapters/README.md`](chapters/README.md) maps every section or statement that has an example to its file.
@@ -197,7 +233,7 @@ The skills are live in any Claude Code session started in this repository. The h
 
 ## Design principles
 
-- **Fail closed.** Malformed input and unknown symbols are rejected. With the default policy, any constraint breach gives reject or escalate, never silent execution.
+- **Fail closed.** Malformed input and unknown symbols are rejected. With the default policy, any constraint breach gives reject or escalate, never silent execution; turning off [a switch](#the-policys-limits-and-switches) can change that.
 - **Risk is a property of the resulting portfolio**, not of the trade in isolation: the shields evaluate `w_t + a_t`.
 - **Agents advise, shields decide.** Neither the committee nor the negotiators can override the deterministic or distributional gates.
 - **Everything is audited.** Every vote, offer and final verdict lands in a typed log.
