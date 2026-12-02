@@ -28,11 +28,13 @@ FILES = {
     NEGOTIATOR: "Agentic_Finance_Giant_Distributional_Shield_Agent_Negotiator.ipynb",
     RAG: "Agentic_Finance_Agentic_RAG_Distributional_Shield.ipynb",
 }
-# SHA-256 of the notebooks of release v1.0.1, before they had a guide. The book cites their sections and outputs.
+# SHA-256 of each notebook without its guide. The book cites the sections and their outputs. Since v1.0.1: formulas
+# stand between dollar signs (all three), and the heading of section 7 no longer announces an escalation that the
+# section does not have (the two large ones). A notebook changed on purpose gets a new hash here.
 HASHES = {
-    ALL: "34816f461270402e9c8160bde797028eb21450deddab91f360882de6f24281b1",
-    NEGOTIATOR: "51f00ca4fbf6c7303ef380b51664b1e099171fd9215515880aee90d4704fc197",
-    RAG: "f610f2ae04c1577b312868d0465413560baade2470691b1bb65d3e15025d5a07",
+    ALL: "060dcf2792c8ba9b05521307d2dcf4ab8909388192a93bbaf7584bb0418581a3",
+    NEGOTIATOR: "79ac72c3dd74539580cbaf514e64affe3d520f6284d9eff379eed07e189b223f",
+    RAG: "23d207f13158e6cfce00fcee96203adb4ee270e774b446aaa786af91199837bf",
 }
 # The five logs that Agentic RAG reads.
 LOGS = {
@@ -540,6 +542,12 @@ def test_the_parts_cover_the_sections_in_order(key: str):
     assert next_section - 1 == max(headings(key)) == len(headings(key))
 
 
+def test_the_heading_of_section_7_names_the_outcomes_of_its_orders():
+    for key in LARGE:
+        named = re.findall(r"allow|escalate|reject", headings(key)[7])
+        assert sorted(named) == sorted({row["status"] for row in decisions(7)})
+
+
 # --- pictures and links -----------------------------------------------------------------------------------------
 
 def picture(name: str) -> tuple:
@@ -638,3 +646,20 @@ def test_the_links_and_pictures_of_the_guide_are_files(key: str):
     assert {width for cell in cells(key) for width in re.findall(r'<img [^>]*width="(\d+)"', text(cell))} == {"640"}
     for number, folder in re.findall(r"\[Chapter (\d+)\]\(\.\./chapters/ch(\d+)_", guide(key, "close")):
         assert int(number) == int(folder)
+
+
+@pytest.mark.parametrize("key", FILES)
+def test_what_stands_between_dollar_signs_is_mathematics_and_the_rest_is_not(key: str):
+    r"""Jupyter and GitHub show \( \) and \[ \] as they are, and typeset whatever is between two dollar signs."""
+    formulas = []
+    for cell in cells(key):
+        if cell["cell_type"] == "markdown":
+            rest = re.sub(r"`[^`]*`", "", text(cell))
+            for pattern in (r"\$\$(.+?)\$\$", r"\$(\S(?:[^$\n]*\S)?)\$"):
+                formulas += re.findall(pattern, rest, re.DOTALL)
+                rest = re.sub(pattern, "", rest, flags=re.DOTALL)
+            assert "$" not in rest and "\\" not in rest, (cell["id"], rest)
+    assert formulas
+    for formula in formulas:
+        symbols = re.sub(r"\\(?:text|operatorname)\{[^}]*\}|\\[A-Za-z]+", "", formula)
+        assert not re.search(r"[A-Za-z]{3}", symbols), f"words between dollar signs: {formula!r}"
