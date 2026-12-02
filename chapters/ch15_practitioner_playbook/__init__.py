@@ -1,1 +1,1 @@
-"""Chapter 15 companion code: From Architecture to Production, a practitioner's playbook."""
+"""Chapter 15 companion code: From Architecture to Production: A Practitioner's Playbook."""

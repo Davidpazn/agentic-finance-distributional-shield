@@ -1,4 +1,4 @@
-# Chapter 15: From Architecture to Production, a Practitioner's Playbook
+# Chapter 15: From Architecture to Production: A Practitioner's Playbook
 
 Runnable companions to the chapter's deployment file: the migration ladder, handoff protocols, the
 autonomy gate and its sign-off worksheet, the tool registry, the shield specification, replayable audit
