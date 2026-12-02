@@ -24,7 +24,7 @@ without the shield.
 
 ## Run and test
 
-The notebook [`ch03_mechanism_design.ipynb`](ch03_mechanism_design.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+The notebook [`ch03_mechanism_design.ipynb`](ch03_mechanism_design.ipynb) guides through the chapter: a map of its argument, every example in the table above with the code that decides and its result, and what the examples establish together.
 
 From the repository root, each example runs as a module, and the tests with pytest:
 

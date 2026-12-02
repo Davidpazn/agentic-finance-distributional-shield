@@ -23,7 +23,7 @@ are estimates at 4 characters per token. "Extension" marks anything beyond the t
 
 ## Run and test
 
-The notebook [`ch09_context_engineering.ipynb`](ch09_context_engineering.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+The notebook [`ch09_context_engineering.ipynb`](ch09_context_engineering.ipynb) guides through the chapter: a map of its argument, every example in the table above with the code that decides and its result, and what the examples establish together.
 
 From the repository root:
 

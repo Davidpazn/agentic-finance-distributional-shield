@@ -38,7 +38,7 @@ Everything runs offline and gives the same decisions every time: synthetic marke
 | Part | What it gives you |
 |---|---|
 | [**140 examples**](#find-your-chapter) | Short programs for 15 chapters and Appendix A, each tied to a section or statement of the book and tested |
-| [**16 chapter notebooks**](#find-your-chapter) | One per chapter and one for the appendix. Their outputs are committed, so they read on GitHub without running anything |
+| [**16 chapter notebooks**](#find-your-chapter) | A guide to each chapter and to the appendix: a map of its parts, every example with the code that decides and its result, and what the examples establish together. Their outputs are committed, so they read on GitHub without running anything |
 | [**The risk shield**](#use-the-shield-in-your-own-code) | `agentic_spine`, a library you install with pip: typed contracts, policy limits, Monte Carlo VaR and CVaR |
 | [**The headline experiment**](#the-books-headline-table) | One command that regenerates the book's headline table and checks it |
 | [**Three main notebooks**](#main-notebooks) | The whole shield in one place, negotiators on top of it, and retrieval over its audit logs |
@@ -119,7 +119,7 @@ print(decision.reason)  # CVaR 95% $98,245.88 exceeds limit $95,000.00.
 
 ## Find your chapter
 
-Each folder has runnable examples, tests that pin the book's numbers and the fail-closed path, a notebook that runs the examples in the book's order, and a README with the expected output and notes where the code and the printed text differ. [`chapters/README.md`](chapters/README.md) maps every section or statement that has an example to its file.
+Each folder has runnable examples, tests that pin the book's numbers and the fail-closed path, a notebook that guides through the chapter (a map of its parts, every example with the code that decides and its result, and what the examples establish together), and a README with the expected output and notes where the code and the printed text differ. [`chapters/README.md`](chapters/README.md) maps every section or statement that has an example to its file.
 
 | Chapter | Examples |
 |---|---:|
@@ -257,7 +257,7 @@ All CSVs in `data/` are synthetic. The execution-spine files come from `make rep
 ├── agentic_spine/      # the typed contracts and the shields, as an importable library
 ├── experiments/        # the execution-spine ablation (B0–B3) behind the book's headline table
 ├── chapters/           # one folder per chapter: runnable examples, a notebook, and tests
-├── notebooks/          # the three main notebooks, with outputs
+├── notebooks/          # the three main notebooks, with outputs, and the script and pictures of their guide
 ├── harness/            # Claude Code hooks, skills, the paper execution adapter, and their tests
 ├── .claude/skills      # a link to harness/skills/, where Claude Code finds a project's skills
 ├── data/               # synthetic audit logs, the RAG corpus and the execution-spine CSVs, with a hash manifest

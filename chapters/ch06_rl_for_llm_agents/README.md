@@ -22,7 +22,7 @@ synthetic, seeded and offline; parts beyond the text are marked as extensions.
 
 ## Run and test
 
-The notebook [`ch06_rl_for_llm_agents.ipynb`](ch06_rl_for_llm_agents.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+The notebook [`ch06_rl_for_llm_agents.ipynb`](ch06_rl_for_llm_agents.ipynb) guides through the chapter: a map of its argument, every example in the table above with the code that decides and its result, and what the examples establish together.
 
 From the repository root (each example runs in under 10 s; swap in any module name from the table):
 

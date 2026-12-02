@@ -15,9 +15,9 @@ make test-chapters                                                              
 
 Each chapter folder has its own README with what every example shows, its expected output, and
 notes where the code and the printed text differ. It also has a notebook named after the folder that
-runs the chapter's examples in the book's order, each under its section, with a few cells that change
-an input or draw the result. The notebooks' outputs are committed, so they read on GitHub as they are;
-to run them, `jupyter lab chapters/`.
+guides through the chapter: a map of its parts, every example with the code that decides and its
+result, and what the examples establish together. The notebooks' outputs are committed, so they read
+on GitHub as they are; to run them, `jupyter lab chapters/`.
 
 | Chapter | Folder | Examples | Notebook |
 |---|---|---|---|

@@ -27,7 +27,7 @@ same bytes.
 
 ## Run and test
 
-The notebook [`ch01_agentic_finance_framework.ipynb`](ch01_agentic_finance_framework.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+The notebook [`ch01_agentic_finance_framework.ipynb`](ch01_agentic_finance_framework.ipynb) guides through the chapter: a map of its argument, every example in the table above with the code that decides and its result, and what the examples establish together.
 
 From the repository root, with any module in the table:
 
