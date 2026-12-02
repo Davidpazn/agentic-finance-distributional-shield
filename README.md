@@ -234,7 +234,7 @@ The skills are live in any Claude Code session started in this repository. The h
 ## Design principles
 
 - **Fail closed.** Malformed input and unknown symbols are rejected. With the default policy, any constraint breach gives reject or escalate, never silent execution; turning off [a switch](#the-policys-limits-and-switches) can change that.
-- **Risk is a property of the resulting portfolio**, not of the trade in isolation: the shields evaluate `w_t + a_t`.
+- **Risk is a property of the resulting portfolio**, not of the trade in isolation: the shields evaluate $w_t + a_t$.
 - **Agents advise, shields decide.** Neither the committee nor the negotiators can override the deterministic or distributional gates.
 - **Everything is audited.** Every vote, offer and final verdict lands in a typed log.
 - **RAG explains, never executes.** Answers cite retrieved evidence, and an answer about a trade escalates when the evidence is weak.
@@ -271,7 +271,7 @@ All CSVs in `data/` are synthetic. The execution-spine files come from `make rep
 - `execution_spine_headline.csv`<br>The book's headline table: schema validity, commits, invalid commits, injection success and replay success for B0–B3
 - `execution_spine_metrics.csv`<br>The rates behind that table, per system, each with its counts and exact 95% Clopper–Pearson interval
 - `execution_spine_audit_log.csv`<br>One row per proposal in the B3 run: decision, reason, risk metrics and the hashes a replay checks
-- `agentic_finance_giant_notebook_audit_log.csv`<br>One row per shield evaluation across the worked examples and stress variants: status, reason, VaR_95, CVaR_95, tail probability, exposure metrics, rules checked and the governing limits, plus schema rejects and DV01 checks
+- `agentic_finance_giant_notebook_audit_log.csv`<br>One row per shield evaluation across the worked examples and stress variants: status, reason, `VaR_95`, `CVaR_95`, tail probability, exposure metrics, rules checked and the governing limits, plus schema rejects and DV01 checks
 - `agentic_finance_multiagent_decision_log.csv`<br>Final committee decision per proposal: consensus against final status, shield verdict, risk metrics
 - `agentic_finance_multiagent_opinion_log.csv`<br>One row per agent vote per proposal: role, agent, vote, confidence, reason, diagnostics
 - `agentic_finance_agent_negotiator_shield_outcomes.csv`<br>Final negotiation outcome per session, six sessions, among them a $5M HY_CDS proposal negotiated down to about $1M
