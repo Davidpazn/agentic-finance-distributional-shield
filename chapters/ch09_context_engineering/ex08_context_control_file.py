@@ -69,7 +69,7 @@ class FirewallPolicy(BaseModel):
 
 
 class ContextControlFile(BaseModel):
-    """The control file: one field per row of the chapter's table, refused when incomplete or hollow."""
+    """The table's eight rows as nine fields (the authority row has two), refused when incomplete or hollow."""
 
     model_config = {"extra": "forbid"}
     context_inventory: dict[str, SourceEntry] = Field(min_length=1)
