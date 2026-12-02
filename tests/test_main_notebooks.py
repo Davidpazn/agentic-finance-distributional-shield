@@ -29,12 +29,13 @@ FILES = {
     RAG: "Agentic_Finance_Agentic_RAG_Distributional_Shield.ipynb",
 }
 # SHA-256 of each notebook without its guide. The book cites the sections and their outputs. Since v1.0.1: formulas
-# stand between dollar signs (all three), and the heading of section 7 no longer announces an escalation that the
-# section does not have (the two large ones). A notebook changed on purpose gets a new hash here.
+# stand between dollar signs (all three), the heading of section 7 no longer announces an escalation that the section
+# does not have (the two large ones), and the cell that chooses the folder of the logs reads data/ unless all five logs
+# are next to the notebook, which was then run again (Agentic RAG). A notebook changed on purpose gets a new hash here.
 HASHES = {
     ALL: "060dcf2792c8ba9b05521307d2dcf4ab8909388192a93bbaf7584bb0418581a3",
     NEGOTIATOR: "79ac72c3dd74539580cbaf514e64affe3d520f6284d9eff379eed07e189b223f",
-    RAG: "23d207f13158e6cfce00fcee96203adb4ee270e774b446aaa786af91199837bf",
+    RAG: "8381870120dd8c8953ad4f7b37725709087d3d9d73fcc827fe49a6aa03d51bec",
 }
 # The five logs that Agentic RAG reads.
 LOGS = {
@@ -663,3 +664,46 @@ def test_what_stands_between_dollar_signs_is_mathematics_and_the_rest_is_not(key
     for formula in formulas:
         symbols = re.sub(r"\\(?:text|operatorname)\{[^}]*\}|\\[A-Za-z]+", "", formula)
         assert not re.search(r"[A-Za-z]{3}", symbols), f"words between dollar signs: {formula!r}"
+
+
+# --- the logs that Agentic RAG reads ----------------------------------------------------------------------------
+
+BY_ALL_EXAMPLES, BY_NEGOTIATOR = list(LOGS.values())[:3], list(LOGS.values())
+WITHOUT_VOTES = [name for name in LOGS.values() if name != LOGS["votes"]]
+
+
+def choose_folder(root: Path, alongside: list, data: list) -> str:
+    """Run the part of the notebook's first cell that chooses the folder, where these logs are in the two folders."""
+    for folder, names in (("notebooks", alongside), ("data", data)):
+        (root / folder).mkdir()
+        for name in names:
+            (root / folder / name).touch()
+    source = text(next(cell for cell in cells(RAG) if cell["cell_type"] == "code"))
+    names = {"Path": Path, "BASE_DIR": root / "notebooks"}
+    exec(source[source.index("EVIDENCE_LOGS = ["):], names)
+    assert names["EVIDENCE_LOGS"] == list(LOGS.values())
+    return names["DATA_DIR"].name
+
+
+@pytest.mark.parametrize("alongside, data, folder, unused", [
+    ([], BY_NEGOTIATOR, "data", []),
+    (BY_ALL_EXAMPLES, BY_NEGOTIATOR, "data", BY_NEGOTIATOR[3:]),
+    (BY_NEGOTIATOR, BY_NEGOTIATOR, "notebooks", []),
+    (BY_NEGOTIATOR, [], "notebooks", []),
+])
+def test_agentic_rag_reads_its_own_folder_only_if_all_five_logs_are_there(tmp_path, capsys, alongside, data, folder,
+                                                                          unused):
+    assert choose_folder(tmp_path, alongside, data) == folder
+    output = capsys.readouterr().out
+    assert ("alongside the notebook\n" in output.split("\n", 1)[0] + "\n") == (folder == "notebooks")
+    assert re.findall(r"[\w.]+\.csv", output) == unused
+
+
+@pytest.mark.parametrize("alongside", [[], BY_ALL_EXAMPLES])
+def test_agentic_rag_names_the_missing_logs_and_the_notebook_that_writes_them(tmp_path, alongside):
+    with pytest.raises(FileNotFoundError) as stopped:
+        choose_folder(tmp_path, alongside, WITHOUT_VOTES)
+    here, there = str(stopped.value).split("data/ folder:")
+    assert re.findall(r"[\w.]+\.csv", here) == [name for name in BY_NEGOTIATOR if name not in alongside]
+    assert re.findall(r"[\w.]+\.csv", there) == [LOGS["votes"]]
+    assert "Run the Agent_Negotiator notebook" in there

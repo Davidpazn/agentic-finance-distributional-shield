@@ -4,7 +4,7 @@ This package adds an agentic retrieval-augmented generation layer on top of the 
 
 ## Files
 
-- `notebooks/Agentic_Finance_Agentic_RAG_Distributional_Shield.ipynb` — the notebook; reads the shield evidence logs from its own directory when `agentic_finance_giant_notebook_audit_log.csv` is there, and from `data/` otherwise. It needs all five logs in the place it reads, and only the Agent_Negotiator notebook writes all five: after running All_Examples in `notebooks/`, run Agent_Negotiator too or remove the new CSVs.
+- `notebooks/Agentic_Finance_Agentic_RAG_Distributional_Shield.ipynb` — the notebook; reads the five shield evidence logs from its own directory when all five are there, and from `data/` otherwise. If neither place has all five, it stops and names the missing files. The Agent_Negotiator notebook writes all five. All_Examples writes three of them, so after a run of All_Examples alone the notebook still reads `data/`, and prints that it does not use the logs next to it.
 - `data/agentic_rag_corpus.csv` — RAG corpus built from shield assumptions, audit rows, committee decisions, committee opinions, negotiator outcomes, and negotiation offers.
 - `data/agentic_rag_queries.csv` — example governance and execution questions.
 - `data/agentic_rag_retrieval_log.csv` — top-k retrieved evidence per query.
