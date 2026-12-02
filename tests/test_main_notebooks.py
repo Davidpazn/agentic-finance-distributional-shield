@@ -4,10 +4,15 @@ The guide is the cells whose id starts with "guide-": a map and a table at the t
 the close. They are text and pictures, so running a notebook does not update them. The numbers in the tables, the
 closes and the pictures are computed here from the stored outputs and from the logs in data/, and no number may be left
 over. The sentences around them say how decisions went, and the assertions next to each number hold them to the logs.
+
+The two large notebooks also define the contracts and the shields of agentic_spine/ in cells of their own. They are the
+library's, apart from the differences in DIFFERENCES.
 """
 from __future__ import annotations
 
+import ast
 import csv
+import difflib
 import hashlib
 import json
 import re
@@ -500,6 +505,72 @@ def test_sections_1_to_23_are_the_same_in_both_large_notebooks():
     for cell, other in zip(first, second):
         assert text(cell) == text(other), cell["id"]
         assert without_random_ids(cell) == without_random_ids(other), cell["id"]
+
+
+# The modules whose classes, functions and constants the two large notebooks define too, and the names that they do not:
+# they write their book and their policies out.
+MODULES = ("contracts", "market", "shields")
+ONLY_IN_THE_LIBRARY = {"SYMBOLS", "make_base_portfolio", "core_policy"}
+# Every difference between the two, in the code that Python writes back from a syntax tree: (notebook's, library's).
+DIFFERENCES = {
+    "nearest_psd": [
+        ("BLAS library. Only a matrix\n    with an eigenvalue below epsilon is rebuilt.",
+         "BLAS library, and with them every\n"
+         "    hash of a state that holds it. Only a matrix with an eigenvalue below epsilon is rebuilt."),
+    ],
+    "build_covariance": [("(symbols: list[str])", "(symbols: list[str]=SYMBOLS)")],
+    "DeterministicRiskShield": [
+        ("class DeterministicRiskShield:\n\n",
+         'class DeterministicRiskShield:\n'
+         '    """Minimal deterministic gate: restricted list then desk notional limit."""\n\n'),
+        ("checked_rules = []", "checked_rules: list[str] = []"),
+    ],
+    "DistributionalRiskShield": [
+        ("class DistributionalRiskShield:\n\n",
+         'class DistributionalRiskShield:\n'
+         '    """The full B3 fail-closed gate chain over a typed proposal and portfolio."""\n\n'),
+        ("liquidity_reason = None", "liquidity_reason: Optional[str] = None"),
+    ],
+}
+
+
+def definitions(source: str) -> list:
+    """(name, code) of each class, function and constant at the top level. Any other statement is its own name.
+
+    Imports and docstrings are left out. The code is written back from the syntax tree, so comments, spacing and line
+    breaks do not count.
+    """
+    found = []
+    for node in ast.parse(source).body:
+        code = ast.unparse(node)
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef)):
+            found.append((node.name, code))
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            found.append((ast.unparse(node.targets[0] if isinstance(node, ast.Assign) else node.target), code))
+        elif not (isinstance(node, (ast.Import, ast.ImportFrom)) or isinstance(node, ast.Expr)
+                  and isinstance(node.value, ast.Constant)):
+            found.append((code, code))
+    return found
+
+
+@pytest.mark.parametrize("key", LARGE)
+def test_a_large_notebook_defines_the_contracts_and_the_shields_of_the_library(key: str):
+    """A change to one has to be made in the other. A difference fails if DIFFERENCES does not name it, and a name in
+    DIFFERENCES fails if the difference is no longer there."""
+    library = dict(pair for module in MODULES
+                   for pair in definitions((REPO / f"agentic_spine/{module}.py").read_text(encoding="utf-8")))
+    shared = [(name, code) for cell in cells(key) if cell["cell_type"] == "code"
+              for name, code in definitions(text(cell)) if name in library]
+    assert Counter(name for name, _ in shared) == Counter(set(library) - ONLY_IN_THE_LIBRARY)      # each of them once
+    assert set(DIFFERENCES) <= set(dict(shared)) and ONLY_IN_THE_LIBRARY <= set(library)
+    for name, code in shared:
+        for here, there in DIFFERENCES.get(name, []):
+            assert (code.count(here), library[name].count(there)) == (1, 1), (
+                f"{name}: DIFFERENCES names a difference that is no longer there: {here!r}, {there!r}")
+            code = code.replace(here, there)
+        unnamed = "\n".join(difflib.unified_diff(code.splitlines(), library[name].splitlines(), "notebook", "library",
+                                                 lineterm="", n=1))
+        assert code == library[name], f"{name} is not the same in the notebook and in the library:\n{unnamed}"
 
 
 def agree(shown: str, logged: str) -> bool:
