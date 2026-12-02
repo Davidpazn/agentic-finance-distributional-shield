@@ -36,7 +36,7 @@ FILES = {
 HASHES = {
     ALL: "0676814d9dbf3f6dc6b8e006e73ee8c9465cd4aa7b7dcf7e40f22dd21ae0ce74",
     NEGOTIATOR: "197a406c7293d1f884ccd8730b83b1df9d313a130a708642146e51fc49917f3c",
-    RAG: "8381870120dd8c8953ad4f7b37725709087d3d9d73fcc827fe49a6aa03d51bec",
+    RAG: "682bfd2b03f8250a8cb2c1d19920bfe15a59ab125af057e8b30239d69c7eaa1f",
 }
 # The five logs that Agentic RAG reads.
 LOGS = {
@@ -691,14 +691,14 @@ BY_ALL_EXAMPLES, BY_NEGOTIATOR = list(LOGS.values())[:3], list(LOGS.values())
 WITHOUT_VOTES = [name for name in LOGS.values() if name != LOGS["votes"]]
 
 
-def choose_folder(root: Path, alongside: list, data: list) -> str:
+def choose_folder(root: Path, alongside: list, data: list, start: str = "notebooks") -> str:
     """Run the part of the notebook's first cell that chooses the folder, where these logs are in the two folders."""
     for folder, names in (("notebooks", alongside), ("data", data)):
         (root / folder).mkdir()
         for name in names:
             (root / folder / name).touch()
     source = text(next(cell for cell in cells(RAG) if cell["cell_type"] == "code"))
-    names = {"Path": Path, "BASE_DIR": root / "notebooks"}
+    names = {"Path": Path, "BASE_DIR": root / start}
     exec(source[source.index("EVIDENCE_LOGS = ["):], names)
     assert names["EVIDENCE_LOGS"] == list(LOGS.values())
     return names["DATA_DIR"].name
@@ -722,7 +722,19 @@ def test_agentic_rag_reads_its_own_folder_only_if_all_five_logs_are_there(tmp_pa
 def test_agentic_rag_names_the_missing_logs_and_the_notebook_that_writes_them(tmp_path, alongside):
     with pytest.raises(FileNotFoundError) as stopped:
         choose_folder(tmp_path, alongside, WITHOUT_VOTES)
-    here, there = str(stopped.value).split("data/ folder:")
+    here, there = str(stopped.value).split(f"Missing in {tmp_path / 'data'}:")
+    assert f"Missing in {tmp_path / 'notebooks'}:" in here
     assert re.findall(r"[\w.]+\.csv", here) == [name for name in BY_NEGOTIATOR if name not in alongside]
     assert re.findall(r"[\w.]+\.csv", there) == [LOGS["votes"]]
-    assert "Run the Agent_Negotiator notebook" in there
+    assert "run Agent_Negotiator in the same folder" in there
+
+
+def test_agentic_rag_started_outside_notebooks_says_where_it_looked(tmp_path):
+    """From the root of the repository it does not find the logs in data/: it looks for data/ next to its own folder."""
+    root = tmp_path / "repository"
+    root.mkdir()
+    with pytest.raises(FileNotFoundError) as stopped:
+        choose_folder(root, [], BY_NEGOTIATOR, start=".")
+    message = str(stopped.value)
+    assert f"Missing in {root}:" in message and f"Missing in {tmp_path / 'data'}:" in message
+    assert "Start this notebook in notebooks/" in message
