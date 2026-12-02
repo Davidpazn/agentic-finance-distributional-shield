@@ -30,12 +30,13 @@ FILES = {
 }
 # SHA-256 of each notebook without its guide. The book cites the sections and their outputs. Since v1.0.1: formulas
 # stand between dollar signs (all three); the heading of section 7 no longer announces an escalation that the section
-# does not have, and pandas marks the tables so that dollar amounts are not read as formulas, with the same mark in the
-# stored tables (the two large ones); the cell that chooses the folder of the logs reads data/ unless all five logs are
+# does not have, pandas marks the tables so that dollar amounts are not read as formulas, with the same mark in the
+# stored tables, and the chains at the top and in section 23 are broken over two lines, because each was wider than the
+# page on GitHub (the two large ones); the cell that chooses the folder of the logs reads data/ unless all five logs are
 # next to the notebook, which was then run again (Agentic RAG). A notebook changed on purpose gets a new hash here.
 HASHES = {
-    ALL: "0676814d9dbf3f6dc6b8e006e73ee8c9465cd4aa7b7dcf7e40f22dd21ae0ce74",
-    NEGOTIATOR: "197a406c7293d1f884ccd8730b83b1df9d313a130a708642146e51fc49917f3c",
+    ALL: "d9fb1a4a943d29d258d976c286a687b2595b142029afe25587a172f73219fbfd",
+    NEGOTIATOR: "0845b547f1d3c2f3bb461ebb8f56a83c245869cfa4dee420e6e583a0a4c07f7f",
     RAG: "682bfd2b03f8250a8cb2c1d19920bfe15a59ab125af057e8b30239d69c7eaa1f",
 }
 # The five logs that Agentic RAG reads.
@@ -665,7 +666,7 @@ def test_what_stands_between_dollar_signs_is_mathematics_and_the_rest_is_not(key
             assert "$" not in rest and "\\" not in rest, (cell["id"], rest)
     assert formulas
     for formula in formulas:
-        symbols = re.sub(r"\\(?:text|operatorname)\{[^}]*\}|\\[A-Za-z]+", "", formula)
+        symbols = re.sub(r"\\(?:text|operatorname|begin|end)\{[^}]*\}|\\[A-Za-z]+", "", formula)
         assert not re.search(r"[A-Za-z]{3}", symbols), f"words between dollar signs: {formula!r}"
 
 
