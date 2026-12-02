@@ -1,5 +1,5 @@
-"""The chapter notebooks: one per chapter folder, every example run in the book's order, and stored
-outputs that are what the code prints today.
+"""The chapter notebooks: one per chapter folder, every example run in the order of its number, and
+stored outputs that are what the code prints today.
 
 Every notebook is executed and must run without an error. Its outputs are then compared as text
 (printed output and the plain-text form of results) when this environment is the one that produced
@@ -7,15 +7,19 @@ them, recorded in the notebook's metadata (Python, numpy, platform): on another 
 residual or a hash of floating-point rows can differ in its last digits, and the chapter tests are
 what check the numbers there. Figures are never compared, warnings are ignored, and a cell tagged
 `varies` is run but not compared (Appendix A's reproducibility verdict, for one, depends on the
-state of the checkout). After an intended change to an example, re-execute its notebook:
+state of the checkout). After an intended change to an example, run its notebook again:
 
     jupyter nbconvert --to notebook --execute --inplace chapters/<folder>/<folder>.ipynb
+
+and, if the lines shown above its run cell changed, copy them from the module into that cell. On another
+environment, also put what `output_environment()` returns into the notebook's metadata.
 
 A notebook whose metadata says `companion.guide: 1` is also a guide to its chapter: it opens with the
 map and the at-a-glance table of the chapter's `overview.py` (`chapters/guide.py`), its parts are the
 steps of that map, every example shows the lines of its module that decide, and it ends with the claims
 the chapter supports. For those notebooks the structure is checked too, against `overview.py`, the
-README and the modules, so none of the committed text can fall behind the code.
+README and the modules, so none of the committed text can fall behind the code, and so are the dollar
+signs around the formulas in their text.
 
 Skipped where Jupyter's notebook runner is not installed.
 """
@@ -44,7 +48,7 @@ RUN_CELL = re.compile(r"from chapters\.(\w+) import (ex\d\d_\w+) as (ex\d\d)\n\n
 
 
 def output_environment() -> str:
-    """The environment whose outputs a notebook stores; the builder records the same string."""
+    """The environment whose outputs a notebook stores, as its metadata names it."""
     return (f"Python {sys.version_info.major}.{sys.version_info.minor}, numpy {numpy.__version__}, "
             f"{platform.system()} {platform.machine()}")
 
@@ -79,7 +83,7 @@ def test_every_chapter_folder_has_a_notebook():
 
 
 @pytest.mark.parametrize("chapter", CHAPTERS, ids=lambda path: path.name)
-def test_the_notebook_runs_every_example_in_book_order(chapter):
+def test_the_notebook_runs_every_example_in_the_order_of_its_number(chapter):
     runs = [RUN_CELL.fullmatch(cell.source) for cell in read_notebook(chapter).cells if cell.cell_type == "code"]
     runs = [match for match in runs if match]
     assert {match.group(1) for match in runs} == {chapter.name}
@@ -108,6 +112,10 @@ def test_the_notebook_runs_and_prints_its_stored_outputs(chapter):
 GUIDES = [chapter for chapter in CHAPTERS if read_notebook(chapter).metadata.get("companion", {}).get("guide") == 1]
 EXCERPT = re.compile(r"^```python\n(.*?)^```$", flags=re.MULTILINE | re.DOTALL)
 IN_FUNCTION = re.compile(r"# in ([\w.]+)\(\)")
+CODE = re.compile(r"(?ms)^```.*?^```$|`[^`\n]*`")
+FORMULA = re.compile(r"(?s)\$\$(.+?)\$\$|\$([^$]+)\$")                                      # display, inline
+UPRIGHT = re.compile(r"\\(?:text|textit|textbf|texttt|mathrm|mathsf|mathbf|mathtt|operatorname\*?|begin|end)"
+                     r"\s*\{[^{}]*\}|\\[A-Za-z]+")
 # Sentences that every guide has; the second one where the map has a tinted step.
 README_LINE = "The [README](README.md) maps every example to its section and notes where the code and the printed text differ."
 TINTED_LINE = "In the map, the tinted step is the one the {subject} turns on."
@@ -222,9 +230,37 @@ def overview(chapter: Path):
 
 
 def links(text: str) -> list[str]:
-    """The targets of the links in a markdown cell. Code is left out: `gates["identity"](*content)` is a call."""
-    prose = re.sub(r"`[^`\n]*`", "", re.sub(r"(?ms)^```.*?^```$", "", text))
-    return re.findall(r"\]\(([^)\s]+)\)", prose)
+    """The targets of the links in a markdown cell. Code is left out, `gates["identity"](*content)` is a call, and so are
+    formulas."""
+    return re.findall(r"\]\(([^)\s]+)\)", FORMULA.sub("", CODE.sub("", text)))
+
+
+def ordinary_words(formula: str) -> list[str]:
+    """Words that are no part of a formula: they are there because a dollar sign before them opened one by accident."""
+    return re.findall(r"[A-Za-z]{4,}|[A-Za-z]{2,} +[A-Za-z]{2,}", UPRIGHT.sub(" ; ", formula))
+
+
+def tex_problems(text: str) -> list[str]:
+    """What would keep the formulas of a markdown cell from being typeset, or typeset something that is no formula.
+
+    Formulas are written $...$, or $$...$$ on lines of their own. Amounts of money are written with USD: markdown takes the
+    backslash off an escaped dollar sign before MathJax looks for pairs of them.
+    """
+    prose = CODE.sub("", text)
+    problems = [f"Jupyter and GitHub show {sign} as it is; write $...$"
+                for sign in sorted(set(re.findall(r"(?<!\\)\\[()\[\]]", prose)))]
+    if r"\$" in prose:
+        problems.append(r"\$ is a dollar sign again when the formulas are looked for; write USD")
+    if prose.count("$") % 2:
+        return [*problems, "an odd number of dollar signs; write an amount with USD"]
+    for display, inline in FORMULA.findall(prose):
+        words = ordinary_words(display or inline)
+        if words:
+            problems.append(f"{words[0]!r} between dollar signs would be set as a product of letters; "
+                            r"if it belongs there, write \mathrm{...} or \text{...}")
+        if inline and (inline != inline.strip() or re.search(r"\n\s*\n", inline)):
+            problems.append(f"no space inside the dollar signs of a formula: ${inline[:40]}$")
+    return problems
 
 
 def linked_files(cells) -> list[str]:
@@ -241,6 +277,26 @@ def test_a_call_in_an_excerpt_is_not_a_link():
     text = ("See [`ex06_bus.py`](ex06_bus.py) and `table[key](**options)`.\n\n```python\n# in Bus.send()\n"
             "handler = self.schemas[(env.msg_type, env.schema_version)](**env.body)\n```\n\n[All chapters](../README.md)")
     assert links(text) == ["ex06_bus.py", "../README.md"]
+
+
+def test_dollar_signs_that_break_the_typesetting_are_caught():
+    display = "$$\n\\Pi_t(\\tilde a_t) = \\arg\\min_{a} D_t(a, \\tilde a_t)\n$$"
+    for good in ("no formula, and USD 5", rf"$\mathcal{{K}}_t$ and {display} and $1-\alpha$ [link](README.md)",
+                 "`$a`, and in code\n\n```python\nprint(f'${x:,.0f}')\n```\n",
+                 r"$\mathrm{supp}(m)$, $\operatorname{CVaR}_{0.95}$, $F_{max}$",
+                 r"$$\begin{aligned} a &= b \\[2pt] c &= d \end{aligned}$$"):
+        assert tex_problems(good) == [], good
+    for bad in (r"\(K_t\)", r"\[K_t\]", "$K_t", "it costs $5", r"from \$5 to \$7", "it sells $5 and buys for $7",
+                "from $a $ to $b$", "$argmax_a$", "a notional of $1,000 exceeds the desk limit of $500"):
+        assert tex_problems(bad), bad
+    assert links(r"$\mathbb{E}[X](t)$ and [README](README.md)") == ["README.md"]
+
+
+@pytest.mark.parametrize("chapter", GUIDES, ids=lambda path: path.name)
+def test_the_formulas_of_a_guide_are_typeset(chapter):
+    for cell in read_notebook(chapter).cells:
+        if cell.cell_type == "markdown":
+            assert not tex_problems(cell.source), f"{tex_problems(cell.source)} in: {cell.source[:80]}"
 
 
 def test_a_chapter_with_an_overview_has_a_guide():

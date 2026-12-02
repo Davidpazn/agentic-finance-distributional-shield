@@ -46,6 +46,12 @@ class Group(str):
 Cell = Union[str, int, float, Link, Sequence[Link]]
 
 
+def _html(text: str) -> str:
+    """Text for an HTML cell. Jupyter looks for formulas in HTML outputs too, and in the spans a dollar sign opens none:
+    "Notional $1,500,000.00 exceeds desk limit $1,000,000.00." stays text."""
+    return html.escape(text).replace("$", "<span>$</span>")
+
+
 def _links(cell: Cell) -> list[Link]:
     if isinstance(cell, Link):
         return [cell]
@@ -72,19 +78,19 @@ class Table:
 
     def _html_cell(self, cell: Cell) -> str:
         if _links(cell):
-            return "<br>".join(f'<a href="{html.escape(link.href)}">{html.escape(link.text)}</a>' if link.href else
-                               html.escape(link.text) for link in _links(cell))
-        text = html.escape(_plain(cell))
-        return "·" if text in self.quiet else f"<b>{text}</b>" if text in self.strong else text
+            return "<br>".join(f'<a href="{html.escape(link.href)}">{_html(link.text)}</a>' if link.href else
+                               _html(link.text) for link in _links(cell))
+        text = _plain(cell)
+        return "·" if text in self.quiet else f"<b>{_html(text)}</b>" if text in self.strong else _html(text)
 
     def _repr_html_(self) -> str:
         """Plain elements and inline alignment only: GitHub drops style sheets from a notebook's outputs."""
         sides = [f'style="text-align: {"right" if n else "left"}; vertical-align: top"' for n in self.numeric]
-        head = "".join(f"<th {side}>{html.escape(c)}</th>" for c, side in zip(self.columns, sides))
+        head = "".join(f"<th {side}>{_html(c)}</th>" for c, side in zip(self.columns, sides))
         lines = [f'<table>\n<thead><tr style="text-align: left">{head}</tr></thead>\n<tbody>']
         for row in self.rows:
             if isinstance(row, Group):
-                lines.append(f'<tr><td colspan="{len(self.columns)}" style="text-align: left"><b>{html.escape(row)}</b></td></tr>')
+                lines.append(f'<tr><td colspan="{len(self.columns)}" style="text-align: left"><b>{_html(row)}</b></td></tr>')
             else:
                 lines.append("<tr>" + "".join(f"<td {side}>{self._html_cell(cell)}</td>" for cell, side in zip(row, sides))
                              + "</tr>")

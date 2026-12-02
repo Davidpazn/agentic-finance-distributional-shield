@@ -56,6 +56,14 @@ def test_columns_of_numbers_are_set_to_the_right_in_both_forms():
     assert made._repr_html_().count("text-align: right") == 3         # the header and two cells
 
 
+def test_amounts_in_a_table_are_not_typeset_as_a_formula():
+    """Jupyter runs MathJax over HTML outputs: two bare dollar signs in a cell would set the words between them as a formula."""
+    cell = "Notional $1,500,000.00 exceeds desk limit $1,000,000.00."
+    made = guide.table(["In $", "Link"], [[cell, guide.Link("from $5 to $7", "a.py")], guide.Group("$1 and $2")], strong=[cell])
+    assert "$" not in made._repr_html_().replace("<span>$</span>", "")
+    assert made._repr_html_().replace("<span>$</span>", "$").count(cell) == 1 and cell in " ".join(repr(made).split())
+
+
 def test_html_is_escaped_and_the_marked_words_stand_out():
     made = guide.table(["Check", "Result"], [["a < b", "pass"], ["<script>", "FAIL"]], strong=["FAIL"], quiet=["pass"])
     shown = made._repr_html_()
