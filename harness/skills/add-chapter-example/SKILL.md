@@ -34,7 +34,13 @@ anything. They are the rules; this file is the order of work.
    expected output. Paste real output lines from a run, never lines you wrote
    by hand.
 
-6. Run the checks in section 9 of the standards and fix what fails:
+6. Add the example to the chapter's notebook and to the index. Read the section
+   "Chapter notebooks" of [CONTRIBUTING.md](../../../CONTRIBUTING.md) and do
+   what it lists for a new example: the entry in the chapter's `overview.py`,
+   the two notebook cells, the row in `chapters/README.md` and the counts. Then
+   execute the notebook and run its test with the commands given there.
+
+7. Run the checks in section 9 of the standards and fix what fails:
 
    ```bash
    .venv/bin/python -m chapters.<package>.<module>

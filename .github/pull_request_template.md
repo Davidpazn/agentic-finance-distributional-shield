@@ -15,4 +15,4 @@
 - [ ] A chapter example cites the section or statement it implements, marks anything beyond the text as an extension, and no parameter was tuned to match a printed number.
 - [ ] Nothing bypasses the shield, and nothing executes on a failed or missing check.
 - [ ] Synthetic data and opaque ids only: no personal data, client data, credentials or keys.
-- [ ] If outputs changed, the chapter README's expected output and the chapter notebook are updated (`jupyter nbconvert --to notebook --execute --inplace chapters/<folder>/<folder>.ipynb`).
+- [ ] If outputs changed, the chapter README's expected output and the chapter notebook are updated (`.venv/bin/jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.record_timing=False chapters/<folder>/<folder>.ipynb`; see "Chapter notebooks" in CONTRIBUTING.md).
