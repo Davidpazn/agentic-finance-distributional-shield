@@ -218,7 +218,7 @@ Sections 21–23 add the multi-agent committee. `ResearchAgent`, `TechnicalAgent
 
 **Agent negotiator, sections 1–25.** A strict superset of the first notebook: sections 1–23 are identical in both. In sections 24–25 `ComplianceNegotiator`, `LiquidityNegotiator`, `DistributionalRiskNegotiator` and `ExecutionNegotiator` run bounded rounds of typed offers, orchestrated by `AgentNegotiatorShield`, with a bisection search for the largest notional the shield does not reject. Negotiation may only shrink or condition a trade, never relax a constraint, and the shield checks the final proposal again. See [`docs/README_AGENT_NEGOTIATOR_SHIELD.md`](docs/README_AGENT_NEGOTIATOR_SHIELD.md).
 
-**Agentic RAG, sections 1–7.** `RetrievalEngine` (TF-IDF and cosine similarity, filtered by symbol and source type) retrieves the top-k evidence for each governance question from a corpus built from the audit logs. A trade-specific answer quotes the highest-ranked decision row for that trade, and escalates instead of inventing when the evidence is weak, missing or contradictory. The notebook reads the logs next to it if they are there, and from `data/` otherwise. If you have run All examples in `notebooks/`, run Agent negotiator too: the RAG notebook needs logs that only the second one writes. See [`docs/README_AGENTIC_RAG.md`](docs/README_AGENTIC_RAG.md).
+**Agentic RAG, sections 1–7.** `RetrievalEngine` (TF-IDF and cosine similarity, filtered by symbol and source type) retrieves the top-k evidence for each governance question from a corpus built from the audit logs. A trade-specific answer quotes the highest-ranked decision row for that trade, and escalates instead of inventing when the evidence is weak, missing or contradictory. The notebook reads the five logs next to it if all of them are there, and from `data/` otherwise. All examples writes only three of them: to ask about a run of your own, run Agent negotiator. See [`docs/README_AGENTIC_RAG.md`](docs/README_AGENTIC_RAG.md).
 
 </details>
 
@@ -293,7 +293,7 @@ All CSVs in `data/` are synthetic. The execution-spine files come from `make rep
 ├── agentic_spine/      # the typed contracts and the shields, as an importable library
 ├── experiments/        # the execution-spine ablation (B0–B3) behind the book's headline table
 ├── chapters/           # one folder per chapter: runnable examples, a notebook, and tests
-├── notebooks/          # the three main notebooks, with outputs, and the script and pictures of their guide
+├── notebooks/          # the three main notebooks, with outputs, and the pictures of their guide
 ├── harness/            # Claude Code hooks, skills, the paper execution adapter, and their tests
 ├── .claude/skills      # a link to harness/skills/, where Claude Code finds a project's skills
 ├── data/               # synthetic audit logs, the RAG corpus and the execution-spine CSVs, with a hash manifest
