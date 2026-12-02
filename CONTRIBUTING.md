@@ -16,10 +16,11 @@ Everyone who takes part is expected to follow the [Code of Conduct](CODE_OF_COND
 Changes reach this repository only through pull requests; nobody pushes to `main` directly. The pull request template repeats this checklist.
 
 - **Base your pull request on `develop`.** `main` receives tested releases from `develop`.
-- **Keep it to one change**, with its tests. Run `make test-all` (Python 3.9 or later) before you
-  open the pull request. CI runs it on Python 3.9 and 3.12 together with a lint check, but only
-  once the maintainer approves the run, and a pull request merges only after the maintainer has
-  reviewed it.
+- **Keep it to one change**, with its tests. Run the whole suite, `.venv/bin/python -m pytest -q`
+  (Python 3.9 or later), before you open the pull request; `make test-all` leaves out the
+  consistency and packaging checks in `tests/`. CI runs the whole suite on Python 3.9 and 3.12
+  together with a lint check, but only once the maintainer approves the run, and a pull request
+  merges only after the maintainer has reviewed it.
 - **A chapter example follows its chapter.** It cites the section or statement it implements, marks
   anything beyond the text as an extension, and never tunes a parameter to match a printed number.
   The `add-chapter-example` skill in [`harness/skills/`](harness/skills/) holds the house standards.

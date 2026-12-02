@@ -19,7 +19,7 @@ The negotiator shield introduces typed negotiation objects and specialist negoti
 
 1. `ComplianceNegotiator`: hard-blocks restricted or non-approved symbols.
 2. `LiquidityNegotiator`: counteroffers smaller notional size based on ADV limits.
-3. `DistributionalRiskNegotiator`: searches for the largest notional that survives VaR/CVaR/tail-risk constraints.
+3. `DistributionalRiskNegotiator`: searches for the largest notional the shield does not reject. A size that breaches only the VaR or CVaR limit is an escalation, not a reject, so the negotiator may propose it for human approval.
 4. `ExecutionNegotiator`: attaches execution terms such as staged VWAP, child orders, participation limits, and kill switches.
 5. `AgentNegotiatorShield`: orchestrates negotiation rounds and submits the final negotiated proposal to the distributional shield.
 

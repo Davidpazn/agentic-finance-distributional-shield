@@ -4,7 +4,7 @@ This extension grows the original distributional-shield notebook into a multi-ag
 
 ## Where to find it
 
-The multi-agent layer lives in **sections 21–23** of both notebooks in `notebooks/`:
+The multi-agent layer lives in **sections 21–23** of both distributional-shield notebooks in `notebooks/`:
 
 - `Agentic_Finance_Giant_Distributional_Shield_All_Examples.ipynb` (sections 1–23)
 - `Agentic_Finance_Giant_Distributional_Shield_Agent_Negotiator.ipynb` (sections 1–25, adds the negotiator layer)

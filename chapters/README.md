@@ -1,8 +1,9 @@
 # Chapter companions
 
 One folder per chapter of *Agentic Finance*. Each holds short, runnable examples, every one tied
-to a section or formal statement of that chapter and built on the distributional shield in
-`agentic_spine/`. Find the section you are reading in the tables below and open the file next to it.
+to a section or formal statement of that chapter. Most of them use the typed contracts and the
+distributional shield in `agentic_spine/`; the others, such as a break-even worksheet or a belief
+filter, stand alone. Find the section you are reading in the tables below and open the file next to it.
 
 Everything is offline and deterministic: synthetic data, fixed seeds, mock LLMs, no API keys.
 

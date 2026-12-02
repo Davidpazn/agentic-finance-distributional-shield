@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Every chapter README ends with "Notes on the text", which lists the known differences between the code
+        Every chapter README has a section "Notes on the text", which lists the known differences between the code
         and the printed text; please check it first. A confirmed difference is fixed in the code or recorded
         in those notes.
   - type: dropdown
@@ -43,7 +43,7 @@ body:
     id: example
     attributes:
       label: Example file or notebook cell
-      placeholder: "chapters/ch02_foundations/ex02_value_of_information.py"
+      placeholder: "chapters/ch02_foundations/ex02_information_structure.py"
   - type: textarea
     id: book
     attributes:
