@@ -12,7 +12,7 @@ The light and dark versions carry their own ground, so they read as cards on Git
 
 ## The decision figure
 
-The figure shows the example of the root README: a purchase of 500,000 of NVDA on the base portfolio, with `core_policy()`, 20,000 simulations and the seed 20260131. Every number printed on it is recorded in `shield-decision.json`, and `tests/test_readme_assets.py` compares that record with what `agentic_spine` returns for the same inputs, so the picture cannot say something the library does not. If the library's result ever changes, the test fails and the figure has to be drawn again.
+The figure shows the example of the root README: a purchase of 500,000 of NVDA on the base portfolio, with `core_policy()`, 20,000 simulations and the seed 20260131. Every result and limit printed on it is recorded in `shield-decision.json`, and `tests/test_readme_assets.py` compares each entry of that record with what `agentic_spine` returns for the same inputs. No test reads the picture itself: if the library's result changes, the test fails and the figure has to be drawn again.
 
 ## The link card
 

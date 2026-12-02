@@ -62,6 +62,18 @@ def test_the_decision_figure_states_what_the_library_returns():
     assert printed["cvar_95"] == f"${report.cvar_95:,.0f}" and printed["max_cvar_95"] == f"${policy.max_cvar_95:,.0f}"
     assert printed["tail_probability"] == f"{report.probability_loss_exceeds_limit:.2%}"
     assert printed["max_tail_probability"] == f"{policy.max_probability_loss_exceeds_limit:.2%}"
+    # The shares of each limit, the loss limit, the run's size and seed, and the title: every entry of the record.
+    assert printed["var_95_share"] == f"{report.var_95 / policy.max_var_95:.0%}"
+    assert printed["cvar_95_share"] == f"{report.cvar_95 / policy.max_cvar_95:.0%}"
+    assert printed["tail_probability_share"] == (
+        f"{report.probability_loss_exceeds_limit / policy.max_probability_loss_exceeds_limit:.0%}")
+    assert printed["loss_limit"] == f"${policy.loss_limit:,.0f}"
+    assert printed["n_simulations"] == f"{shield.n_simulations:,}" and printed["random_seed"] == str(shield.random_seed)
+    proposal = RECORD["proposal"]
+    assert printed["title"] == f"The shield {decision.status}s a ${proposal['notional_value']:,} purchase of {proposal['symbol']}"
+    assert set(printed) == {"title", "output", "var_95", "max_var_95", "var_95_share", "cvar_95", "max_cvar_95",
+                            "cvar_95_share", "loss_limit", "tail_probability", "max_tail_probability",
+                            "tail_probability_share", "n_simulations", "random_seed"}
 
 
 def test_the_link_card_does_not_claim_more_than_the_repository_holds():
