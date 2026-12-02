@@ -85,6 +85,7 @@ NOTEBOOKS = {"main": sum(fnmatch.fnmatch(name, "notebooks/*.ipynb") for name in 
              "chapter": sum(fnmatch.fnmatch(name, "chapters/*/*.ipynb") for name in FILES)}
 SKILLS = {name.split("/")[2] for name in FILES if fnmatch.fnmatch(name, "harness/skills/*/SKILL.md")}
 CSVS = {name.split("/")[1] for name in FILES if fnmatch.fnmatch(name, "data/*.csv")}
+POLICY_FIELDS = set(agentic_spine.RiskPolicy.model_fields)
 
 
 def chapter_number(folder: str) -> str:
@@ -553,6 +554,19 @@ def check_skills(text: str) -> Finding:
     return Finding(sorted(listed), problems)
 
 
+def check_policy_fields(text: str) -> Finding:
+    """Where it explains the policy (names two or more of its fields), every such name is a field of RiskPolicy."""
+    others = {"agentic_spine", *dir(agentic_spine)}                              # `core_policy` is no field, but it exists
+    listed: set[str] = set()
+    for section in re.split(r"^#{1,6} ", prose(text), flags=re.MULTILINE):
+        matches = [re.fullmatch(r"(?:RiskPolicy\.)?([a-z]+(?:_[a-z0-9]+)+)(?:\s*=.*)?", span) for span in spans(section)]
+        names = {match.group(1) for match in matches if match} - others
+        listed |= names if len(names & POLICY_FIELDS) > 1 else set()
+    known = ", ".join(sorted(POLICY_FIELDS))
+    return Finding(sorted(listed), [f"policy field {name}: RiskPolicy has no such field; it has {known}"
+                                    for name in sorted(listed - POLICY_FIELDS)])
+
+
 NOT_OFFERED = {
     r"\b(?:pip3?|pipx|uv|poetry|pdm|conda|mamba)\s+(?:pip\s+)?(?:install|add)\b"
     r"[^\n`]*?(?<![\w./-])agentic[-_]spine\b(?!/|\s*@)":
@@ -586,6 +600,7 @@ CHECKS: dict[str, Callable[[str], Finding]] = {
     "data files": check_data_files,
     "a layout tree": check_layout,
     "the skills": check_skills,
+    "the policy's fields": check_policy_fields,
     "what does not exist": check_nothing_else_is_offered,
 }
 
@@ -671,6 +686,10 @@ limit 95000.0
 
 {', '.join(f'`{name}`' for name in sorted(SKILLS))}
 
+## The policy
+
+In a `RiskPolicy`, such as that of `core_policy()`, `max_var_95` and `max_cvar_95` are limits; **`long_only`** is a switch.
+
 ## Data
 
 {', '.join(f'`{name}`' for name in sorted(CSVS))}
@@ -721,6 +740,8 @@ FALSE_CLAIMS = [                                  # the check, the true text, th
     ("a layout tree", "└── shields.py", "└── shield.py", "agentic_spine/shield.py"),
     ("the skills", f"`{min(SKILLS)}`, ", "", min(SKILLS)),
     ("the skills", f"`{min(SKILLS)}`", f"`{min(SKILLS)}`, `auto-approve`", "auto-approve"),
+    ("the policy's fields", "`max_cvar_95`", "`max_cvar`", "policy field max_cvar:"),
+    ("the policy's fields", "`long_only`", "`long_only_mode`", "policy field long_only_mode:"),
     ("what does not exist", "# Sample", "# Sample\n\n`pip install agentic-spine`", "not on PyPI"),
     ("what does not exist", "# Sample", "# Sample\n\n[run](https://colab.research.google.com/x)", "Colab"),
     ("what does not exist", "# Sample", "# Sample\n\n![DOI](https://zenodo.org/badge/1.svg)", "no DOI"),
