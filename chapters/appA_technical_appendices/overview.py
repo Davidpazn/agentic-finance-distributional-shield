@@ -1,4 +1,4 @@
-"""Appendix A on one page: its examples in the book's order, the question each one answers, and what they support.
+"""Appendix A on one page: its examples by number, the question each one answers, and what they support.
 
 The notebook draws its map, its at-a-glance table and its close from `chapter` (see `chapters/guide.py`). The appendix is
 reference material, so the steps are an order and not an argument. Every result and every check below calls the example
