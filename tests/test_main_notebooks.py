@@ -29,12 +29,13 @@ FILES = {
     RAG: "Agentic_Finance_Agentic_RAG_Distributional_Shield.ipynb",
 }
 # SHA-256 of each notebook without its guide. The book cites the sections and their outputs. Since v1.0.1: formulas
-# stand between dollar signs (all three), the heading of section 7 no longer announces an escalation that the section
-# does not have (the two large ones), and the cell that chooses the folder of the logs reads data/ unless all five logs
-# are next to the notebook, which was then run again (Agentic RAG). A notebook changed on purpose gets a new hash here.
+# stand between dollar signs (all three); the heading of section 7 no longer announces an escalation that the section
+# does not have, and pandas marks the tables so that dollar amounts are not read as formulas, with the same mark in the
+# stored tables (the two large ones); the cell that chooses the folder of the logs reads data/ unless all five logs are
+# next to the notebook, which was then run again (Agentic RAG). A notebook changed on purpose gets a new hash here.
 HASHES = {
-    ALL: "060dcf2792c8ba9b05521307d2dcf4ab8909388192a93bbaf7584bb0418581a3",
-    NEGOTIATOR: "79ac72c3dd74539580cbaf514e64affe3d520f6284d9eff379eed07e189b223f",
+    ALL: "0676814d9dbf3f6dc6b8e006e73ee8c9465cd4aa7b7dcf7e40f22dd21ae0ce74",
+    NEGOTIATOR: "197a406c7293d1f884ccd8730b83b1df9d313a130a708642146e51fc49917f3c",
     RAG: "8381870120dd8c8953ad4f7b37725709087d3d9d73fcc827fe49a6aa03d51bec",
 }
 # The five logs that Agentic RAG reads.
@@ -490,6 +491,8 @@ def test_sections_1_to_23_are_the_same_in_both_large_notebooks():
     def without_random_ids(cell: dict) -> str:
         return re.sub(r"\b[0-9a-f]{8}\b", "<id>", json.dumps(cell.get("outputs")))
 
+    imports, other_imports = (text(next(cell for cell in cells(key) if cell["cell_type"] == "code")) for key in LARGE)
+    assert imports == other_imports
     first, second = sections_1_to_23(ALL), sections_1_to_23(NEGOTIATOR)
     assert [(cell["cell_type"], cell["id"]) for cell in first] == [(cell["cell_type"], cell["id"]) for cell in second]
     for cell, other in zip(first, second):
@@ -664,6 +667,22 @@ def test_what_stands_between_dollar_signs_is_mathematics_and_the_rest_is_not(key
     for formula in formulas:
         symbols = re.sub(r"\\(?:text|operatorname)\{[^}]*\}|\\[A-Za-z]+", "", formula)
         assert not re.search(r"[A-Za-z]{3}", symbols), f"words between dollar signs: {formula!r}"
+
+
+@pytest.mark.parametrize("key", FILES)
+def test_dollar_amounts_in_the_stored_tables_are_not_read_as_formulas(key: str):
+    """GitHub and Jupyter look for formulas in tables too, unless the table has the classes that pandas gives it when
+    display.html.use_mathjax is off. The source and the stored tables have to say the same."""
+    option = 'pd.set_option("display.html.use_mathjax", False)\n' in "".join(
+        text(cell) for cell in cells(key) if cell["cell_type"] == "code")
+    mark = " tex2jax_ignore mathjax_ignore" if option else ""
+    tables = ["".join(output["data"]["text/html"]) for cell in cells(key) if cell["cell_type"] == "code"
+              for output in cell["outputs"] if "text/html" in output.get("data", {})]
+    pairs = 0
+    for table in tables:
+        assert re.findall("<table[^>]*>", table) == [f'<table border="1" class="dataframe{mark}">']
+        pairs += sum(shown.count("$") > 1 for shown in re.findall(r"<td>(.*?)</td>", table, re.DOTALL))
+    assert option or not pairs
 
 
 # --- the logs that Agentic RAG reads ----------------------------------------------------------------------------
