@@ -30,7 +30,7 @@ from .shields import (
     DistributionalRiskShield,
 )
 
-__version__ = "1.0.1"  # kept equal to pyproject.toml and CITATION.cff by tests/test_packaging.py
+__version__ = "1.0.2"  # kept equal to pyproject.toml and CITATION.cff by tests/test_packaging.py
 
 __all__ = [
     "ActionType",
