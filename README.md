@@ -28,7 +28,7 @@
 
 An AI agent may suggest any trade. Nothing executes until typed contracts and a distributional risk shield have judged the portfolio it would produce, and every decision leaves evidence that can be replayed.
 
-Everything runs offline and gives the same decisions every time: synthetic market data, mocked language models, fixed seeds. It is teaching code, written to be read next to the book, not a trading system.
+Everything runs offline and gives the same decisions every time: synthetic market data, mocked language models, fixed seeds. It is teaching code, written to be read next to the book, not a trading system. To put a real model in the place of a mock, see [docs/README_REAL_MODEL.md](docs/README_REAL_MODEL.md).
 
 ## What is inside
 
@@ -296,7 +296,7 @@ All CSVs in `data/` are synthetic. The execution-spine files come from `make rep
 ├── harness/            # Claude Code hooks, skills, the paper execution adapter, and their tests
 ├── .claude/skills      # a link to harness/skills/, where Claude Code finds a project's skills
 ├── data/               # synthetic audit logs, the RAG corpus and the execution-spine CSVs, with a hash manifest
-├── docs/               # design notes for the committee, the negotiator and the RAG layer, and this page's images
+├── docs/               # design notes for the committee, the negotiator and the RAG layer, how to use a real model, and this page's images
 ├── tests/              # execution-spine assertions, and consistency, packaging and platform checks
 ├── .github/            # CI (runs on approval), Dependabot, code owners, issue, pull request and discussion forms
 ├── Makefile            # venv, test, reproduce, test-chapters, test-harness, test-all, verify-manifest
