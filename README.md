@@ -1,8 +1,5 @@
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.png">
-    <img alt="Agentic Finance, companion code. The language model proposes. A versioned deterministic layer decides." src="docs/assets/banner-light.png" width="100%">
-  </picture>
+  <img alt="Agentic Finance" src="docs/assets/cover-title.png" width="480">
 </h1>
 
 <p align="center">

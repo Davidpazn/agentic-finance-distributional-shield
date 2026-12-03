@@ -17,8 +17,7 @@ from agentic_spine import DistributionalRiskShield, ProposedAction, core_policy,
 REPO = Path(__file__).resolve().parents[1]
 ASSETS = REPO / "docs" / "assets"
 SIZES = {
-    "banner-light.png": (2560, 640),
-    "banner-dark.png": (2560, 640),
+    "cover-title.png": (1005, 683),
     "architecture-light.png": (2560, 1360),
     "architecture-dark.png": (2560, 1360),
     "shield-decision-light.png": (2560, 1280),
