@@ -9,14 +9,17 @@ Monte-Carlo VaR / CVaR / tail-probability checks. Every branch fails closed, and
 the catch-all at the end turns any unexpected error into a reject rather than a
 silent allow. Hard rejects always come before soft escalations: a liquidity breach
 that only escalates is reported after the distributional checks have run, so it can
-never hide a tail-probability reject. Ported in semantics from the giant
-distributional-shield notebook.
+never hide a tail-probability reject. A policy can switch that reject off. A decision
+that gets as far as the simulation then says so: the rules list
+TAIL_PROBABILITY_NOT_ENFORCED in place of the check, the risk report records the
+switch and the limit, and the reason names a breach that was let through. Ported in
+semantics from the giant distributional-shield notebook.
 """
 from __future__ import annotations
 
 import math
 import uuid
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 import numpy as np
 from pydantic import BaseModel
@@ -220,6 +223,42 @@ class DistributionalRiskShield:
             },
         )
 
+    # The next two methods describe a tail-probability limit that is not enforced. It takes no part in the verdict and
+    # may hold anything (``model_copy`` does not validate), so an error that it raises when it is compared, converted
+    # or printed is caught here. The catch-all in ``evaluate`` would turn it into a reject.
+    @staticmethod
+    def _as_recorded(limit: Any) -> Any:
+        """The limit in a form that JSON can hold: a finite float if it has one, None as None, anything else as text."""
+        try:
+            if np.ndim(limit) == 0 and abs(limit) < math.inf:
+                number = float(limit)
+                if math.isfinite(number):  # a Decimal can be finite and too large for a float
+                    return number
+        except Exception:
+            pass
+        try:
+            return None if limit is None else ascii(limit)
+        except Exception:
+            return f"unprintable {type(limit).__name__}"
+
+    @classmethod
+    def _let_through(cls, probability: float, limit: Any) -> str:
+        """What a reason ends with if the probability is over the limit or cannot be compared with it; "" if neither."""
+        finding = "cannot be compared with"
+        try:
+            if probability > limit:
+                finding = "exceeds"
+            elif probability <= limit:
+                return ""
+        except Exception:
+            pass
+        recorded = cls._as_recorded(limit)
+        shown = f"{recorded:.2%}" if isinstance(recorded, float) else recorded
+        return (
+            f" Tail-loss probability {probability:.2%} {finding} limit {shown}, "
+            "which the policy does not enforce (reject_on_tail_probability is off)."
+        )
+
     def evaluate(
         self,
         proposal: ProposedAction,
@@ -337,15 +376,32 @@ class DistributionalRiskShield:
             # distributional checks below have run: a soft escalation must never
             # hide a hard reject, or a human approving it would approve a breach.
 
+            # The switch is read once, so the verdict and the record cannot disagree about it.
+            tail_limit_enforced = bool(self.policy.reject_on_tail_probability)
             evaluated_rules.extend([
                 "DISTRIBUTIONAL_VAR_CHECK",
                 "DISTRIBUTIONAL_CVAR_CHECK",
-                "TAIL_PROBABILITY_CHECK",
+                "TAIL_PROBABILITY_CHECK" if tail_limit_enforced else "TAIL_PROBABILITY_NOT_ENFORCED",
             ])
             risk_report = self._simulate_loss_distribution(
                 proposal=proposal,
                 portfolio_state=portfolio_state,
             )
+
+            # With the switch off a breach gets past the hard reject below. The reason of an escalation or an allow then
+            # ends with it: the person who is asked to approve the one has to see it, and so has a reader of the other.
+            let_through = ""
+            if not tail_limit_enforced:
+                limit = getattr(self.policy, "max_probability_loss_exceeds_limit", None)
+                let_through = self._let_through(risk_report.probability_loss_exceeds_limit, limit)
+                # The report holds the other limits already. This one is added, with its switch, only when it is not
+                # enforced, and to a copy: the report may be in use elsewhere, and a decision must not change after
+                # it is issued.
+                risk_report = risk_report.model_copy(update={"diagnostics": {
+                    **risk_report.diagnostics,
+                    "reject_on_tail_probability": False,
+                    "max_probability_loss_exceeds_limit": self._as_recorded(limit),
+                }})
 
             evaluated_rules.append("METRIC_SANITY_CHECK")
             if not all(math.isfinite(value) for value in (
@@ -362,7 +418,7 @@ class DistributionalRiskShield:
 
             # Hard risk reject first. This avoids routing a clearly unacceptable tail risk to soft PM override.
             if (
-                self.policy.reject_on_tail_probability
+                tail_limit_enforced
                 and risk_report.probability_loss_exceeds_limit > self.policy.max_probability_loss_exceeds_limit
             ):
                 return DistributionalShieldDecision(
@@ -382,7 +438,7 @@ class DistributionalRiskShield:
                 return DistributionalShieldDecision(
                     audit_id=audit_id,
                     status="escalate",
-                    reason=liquidity_reason,
+                    reason=liquidity_reason + let_through,
                     deterministic_rules=evaluated_rules,
                     distributional_report=risk_report,
                     proposal_payload=payload,
@@ -394,7 +450,7 @@ class DistributionalRiskShield:
                     status="escalate",
                     reason=(
                         f"CVaR 95% ${risk_report.cvar_95:,.2f} exceeds "
-                        f"limit ${self.policy.max_cvar_95:,.2f}."
+                        f"limit ${self.policy.max_cvar_95:,.2f}.{let_through}"
                     ),
                     deterministic_rules=evaluated_rules,
                     distributional_report=risk_report,
@@ -407,17 +463,22 @@ class DistributionalRiskShield:
                     status="escalate",
                     reason=(
                         f"VaR 95% ${risk_report.var_95:,.2f} exceeds "
-                        f"limit ${self.policy.max_var_95:,.2f}."
+                        f"limit ${self.policy.max_var_95:,.2f}.{let_through}"
                     ),
                     deterministic_rules=evaluated_rules,
                     distributional_report=risk_report,
                     proposal_payload=payload,
                 )
 
+            if tail_limit_enforced:
+                passed = "All deterministic and distributional checks passed."
+            else:
+                passed = "All enforced checks passed." + (let_through or (
+                    " The tail-loss probability limit is not enforced (reject_on_tail_probability is off)."))
             return DistributionalShieldDecision(
                 audit_id=audit_id,
                 status="allow",
-                reason="All deterministic and distributional checks passed.",
+                reason=passed,
                 deterministic_rules=evaluated_rules,
                 distributional_report=risk_report,
                 proposal_payload=payload,
