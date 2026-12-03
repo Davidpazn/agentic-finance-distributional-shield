@@ -13,13 +13,16 @@ four systems on one fixed packet of trade proposals:
 
 It reuses the same contracts and gate semantics as the notebooks
 (`ProposedAction`, `RiskPolicy`, `PortfolioState`, the deterministic and
-distributional shields) and the **same policy limits** as the committed audit
+distributional shields) and the **same numeric limits** as the committed audit
 log in `data/` (45% single-name, 1.60 gross, \$1M desk notional, 15% ADV, 5%
-tail-probability, VaR₉₅ \$75k, CVaR₉₅ \$95k, long-only, `GME` restricted).
+tail-probability, VaR₉₅ \$75k, CVaR₉₅ \$95k, `GME` and `AMC` restricted). One
+setting is stricter here: this experiment's policy is long-only, the notebooks'
+base policy is not.
 
-The shared library lives in [`agentic_spine/`](../agentic_spine) so the B3
-system and the notebooks share one source of truth for what a `ProposedAction`
-is and what the shield does to it.
+The library lives in [`agentic_spine/`](../agentic_spine). It was factored out
+of the notebooks, which stay self-contained: they define the same contracts and
+shields in their own cells and do not import the library, so a change to one
+has to be made in the other.
 
 ## Run it
 

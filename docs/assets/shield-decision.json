@@ -1,0 +1,41 @@
+{
+  "proposal": {
+    "symbol": "NVDA",
+    "side": "BUY",
+    "notional_value": 500000,
+    "rationale": "Add to semis."
+  },
+  "portfolio": "make_base_portfolio()",
+  "policy": "core_policy()",
+  "n_simulations": 20000,
+  "random_seed": 20260131,
+  "status": "escalate",
+  "reason": "CVaR 95% $98,245.88 exceeds limit $95,000.00.",
+  "metrics": {
+    "var_95": 77932.05748741284,
+    "cvar_95": 98245.87802796208,
+    "probability_loss_exceeds_limit": 0.0455
+  },
+  "limits": {
+    "max_var_95": 75000.0,
+    "max_cvar_95": 95000.0,
+    "loss_limit": 80000.0,
+    "max_probability_loss_exceeds_limit": 0.05
+  },
+  "printed": {
+    "title": "The shield escalates a $500,000 purchase of NVDA",
+    "output": "escalate CVaR 95% $98,245.88 exceeds limit $95,000.00.",
+    "var_95": "$77,932",
+    "max_var_95": "$75,000",
+    "var_95_share": "104%",
+    "cvar_95": "$98,246",
+    "max_cvar_95": "$95,000",
+    "cvar_95_share": "103%",
+    "loss_limit": "$80,000",
+    "tail_probability": "4.55%",
+    "max_tail_probability": "5.00%",
+    "tail_probability_share": "91%",
+    "n_simulations": "20,000",
+    "random_seed": "20260131"
+  }
+}

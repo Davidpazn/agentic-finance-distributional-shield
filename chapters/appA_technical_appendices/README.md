@@ -26,7 +26,7 @@ shield's `evaluate()` for the largest admissible size) and `control_file.py` (th
 
 ## Run and test
 
-The notebook [`appA_technical_appendices.ipynb`](appA_technical_appendices.ipynb) runs every example in the table above in the book's order, with its output, and adds a few cells that change an input or draw the result.
+The notebook [`appA_technical_appendices.ipynb`](appA_technical_appendices.ipynb) guides through the appendix: a map of its parts, every example in the table above with the code that decides and its result, and what the examples establish together.
 
 From the repository root:
 

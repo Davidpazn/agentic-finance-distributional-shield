@@ -131,8 +131,22 @@ class RiskPolicy(BaseModel):
     max_symbol_weight: float = Field(gt=0.0)
     max_gross_exposure_multiple: float = Field(gt=0.0)
     max_adv_fraction: float = Field(gt=0.0)
+
+    # Three switches, and what each does when it is on and when it is off.
+    #
+    # long_only. On: a trade that would leave its own symbol short is rejected; a short position held
+    # in another symbol does not count. Off: short positions are allowed, and every other limit still
+    # applies to them. `core_policy()` turns it on.
     long_only: bool = False
+    # reject_on_tail_probability. On: a trade is rejected when the probability of losing more than
+    # `loss_limit` is above `max_probability_loss_exceeds_limit`. Off: that limit is not enforced. The
+    # probability is still computed and reported, but a breach neither rejects nor escalates, so a
+    # trade that meets every other limit is allowed.
     reject_on_tail_probability: bool = True
+    # escalate_on_liquidity. On: a trade above `max_adv_fraction` of the symbol's average daily volume
+    # (ADV), or in a symbol without a usable ADV estimate, is escalated to a person, unless another
+    # check rejects it. Off is the stricter setting: the trade is rejected at once, before any loss is
+    # simulated.
     escalate_on_liquidity: bool = True
 
 

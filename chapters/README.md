@@ -1,8 +1,9 @@
 # Chapter companions
 
 One folder per chapter of *Agentic Finance*. Each holds short, runnable examples, every one tied
-to a section or formal statement of that chapter and built on the distributional shield in
-`agentic_spine/`. Find the section you are reading in the tables below and open the file next to it.
+to a section or formal statement of that chapter. Most of them use the typed contracts and the
+distributional shield in `agentic_spine/`; the others, such as a break-even worksheet or a belief
+filter, stand alone. Find the section you are reading in the tables below and open the file next to it.
 
 Everything is offline and deterministic: synthetic data, fixed seeds, mock LLMs, no API keys.
 
@@ -14,9 +15,9 @@ make test-chapters                                                              
 
 Each chapter folder has its own README with what every example shows, its expected output, and
 notes where the code and the printed text differ. It also has a notebook named after the folder that
-runs the chapter's examples in the book's order, each under its section, with a few cells that change
-an input or draw the result. The notebooks' outputs are committed, so they read on GitHub as they are;
-to run them, `jupyter lab chapters/`.
+guides through the chapter: a map of its parts, every example with the code that decides and its
+result, and what the examples establish together. The notebooks' outputs are committed, so they read
+on GitHub as they are; to run them, `jupyter lab chapters/`.
 
 | Chapter | Folder | Examples | Notebook |
 |---|---|---|---|
@@ -46,7 +47,7 @@ to run them, `jupyter lab chapters/`.
 | Distributional shielding: Example (Post-action rejection under a distributional shield) | [`scenario.py`](ch01_agentic_finance_framework/scenario.py) |
 | Distributional shielding: Example (Post-action rejection under a distributional shield) | [`ex03_nvda_distributional_shield.py`](ch01_agentic_finance_framework/ex03_nvda_distributional_shield.py) |
 | Belief formation as evidence engineering | [`ex04_belief_evidence_graph.py`](ch01_agentic_finance_framework/ex04_belief_evidence_graph.py) |
-| Formal model (the architecture A) and Runtime sequence | [`ex05_runtime_sequence.py`](ch01_agentic_finance_framework/ex05_runtime_sequence.py) |
+| Formal model (the architecture $\mathfrak{A}$) and Runtime sequence | [`ex05_runtime_sequence.py`](ch01_agentic_finance_framework/ex05_runtime_sequence.py) |
 | The minimal production contract | [`contract.py`](ch01_agentic_finance_framework/contract.py) |
 | The minimal production contract: the five validities | [`ex06_production_contract.py`](ch01_agentic_finance_framework/ex06_production_contract.py) |
 | Audit invariants | [`ex07_audit_invariants.py`](ch01_agentic_finance_framework/ex07_audit_invariants.py) |
@@ -66,7 +67,7 @@ to run them, `jupyter lab chapters/`.
 | Constraints, Shields, and Robustness: Proposition (Reliability decay under compounding); Corollary (Autonomy horizon bound under independent step errors); Table (autonomy horizon); Remark (Dependence-robust autonomy bound); Validation Requirement (Finite-sample certification of step reliability); Corollary (No-failure sample size) | [`ex07_autonomy_horizon.py`](ch02_foundations/ex07_autonomy_horizon.py) |
 | Constraints, Shields, and Robustness: Proposition (Tail-classed capital autonomy certificate); Corollary (No exponential capital certificate without tail control) | [`ex08_capital_certificate.py`](ch02_foundations/ex08_capital_certificate.py) |
 | Runtime Shields, Not Retrospective Apologies: Definition (Shield); Theorem (Relative soundness of deterministic shields); Corollary (Cumulative-budget invariance); Definition (Shield coverage) | [`ex09_runtime_shield.py`](ch02_foundations/ex09_runtime_shield.py) |
-| Conformal Calibration and the Deterministic Boundary: Proposition (Adaptive conformal calibration is statistical, not juridical); the commitment rule over A(H_t) and the conformal set; Final note (Deployment rule) | [`ex10_adaptive_conformal.py`](ch02_foundations/ex10_adaptive_conformal.py) |
+| Conformal Calibration and the Deterministic Boundary: Proposition (Adaptive conformal calibration is statistical, not juridical); the commitment rule over $\mathcal{A}(H_t)$ and the conformal set; Final note (Deployment rule) | [`ex10_adaptive_conformal.py`](ch02_foundations/ex10_adaptive_conformal.py) |
 | Shield Verification: The Missing Guarantee: Proposition (Shield calibration for one constraint); Proposition (Aggregate reject-if-any shield: dependence-safe bounds); the independence and model-update remarks | [`ex11_shield_calibration.py`](ch02_foundations/ex11_shield_calibration.py) |
 
 ## Chapter 3: Mechanism Design and the Cost of Stochasticity
@@ -76,7 +77,7 @@ to run them, `jupyter lab chapters/`.
 | Core Implementation Concepts: Definition (Mechanism), Definition (Direct mechanism), Definition (Individual rationality), Theorem (VCG truthfulness, informal) | [`ex01_vcg_balance_sheet.py`](ch03_mechanism_design/ex01_vcg_balance_sheet.py) |
 | Core Implementation Concepts: Definition (Mechanism invariance), Design Principle (Mechanism invariance is an action-bound robustness requirement) | [`ex02_mechanism_invariance.py`](ch03_mechanism_design/ex02_mechanism_invariance.py) |
 | Mechanism Design Beyond Auctions ("an escalation policy that rewards early admission of uncertainty"), Thesis T12 | [`ex03_escalation_incentives.py`](ch03_mechanism_design/ex03_escalation_incentives.py) |
-| Reproducibility Cost: Definition ((ε,δ)-reproducibility), and the remark that zero-temperature decoding does not restore it | [`ex04_reproducibility.py`](ch03_mechanism_design/ex04_reproducibility.py) |
+| Reproducibility Cost: Definition ($(\epsilon,\delta)$-reproducibility), and the remark that zero-temperature decoding does not restore it | [`ex04_reproducibility.py`](ch03_mechanism_design/ex04_reproducibility.py) |
 | Audit Cost: Proposition (Audit incompleteness); Reproducibility Cost: Proposition (Evidentiary cost of non-reproducibility) | [`ex05_audit_record.py`](ch03_mechanism_design/ex05_audit_record.py) |
 | Hedging Cost: Proposition (Marginal hedging cost of an output-variance unit), equation (hedging_cost) and its context-growth form | [`ex06_hedging_cost.py`](ch03_mechanism_design/ex06_hedging_cost.py) |
 | The Break-Even Inequality: Proposition (Stochastic vs. deterministic break-even), Remark (Stylized liability-accounting model), Refined Break-Even with Deterministic Liability; A Worked Calibration of the Break-Even Inequality | [`ex07_breakeven_worksheet.py`](ch03_mechanism_design/ex07_breakeven_worksheet.py) |
@@ -216,8 +217,8 @@ to run them, `jupyter lab chapters/`.
 | Materiality, inherent risk, and aggregate exposure; Principle *Materiality follows decision impact, not algorithmic glamour* | [`ex02_materiality_aggregate_risk.py`](ch13_model_risk_sr26/ex02_materiality_aggregate_risk.py) |
 | Effective challenge for systems that delegate; the validator packet and its four questions | [`ex03_validator_packet.py`](ch13_model_risk_sr26/ex03_validator_packet.py) |
 | Validation and monitoring after SR 26-2; evidence table (validation concepts to evidence) | [`ex04_outcomes_monitoring.py`](ch13_model_risk_sr26/ex04_outcomes_monitoring.py) |
-| A three-file governance architecture; Principle *Three-file governance for hybrid financial agents*; *Roles and responsibilities*; Mapping back to 𝔄 | [`ex05_three_file_governance.py`](ch13_model_risk_sr26/ex05_three_file_governance.py) |
-| A three-file governance architecture; Principle *Three-file governance for hybrid financial agents*; *Roles and responsibilities*; Mapping back to 𝔄 | [`governance_files.py`](ch13_model_risk_sr26/governance_files.py) |
+| A three-file governance architecture; Principle *Three-file governance for hybrid financial agents*; *Roles and responsibilities*; Mapping back to $\mathfrak{A}$ | [`ex05_three_file_governance.py`](ch13_model_risk_sr26/ex05_three_file_governance.py) |
+| A three-file governance architecture; Principle *Three-file governance for hybrid financial agents*; *Roles and responsibilities*; Mapping back to $\mathfrak{A}$ | [`governance_files.py`](ch13_model_risk_sr26/governance_files.py) |
 | Change management after the 2026 revision; change taxonomy table | [`ex06_change_management.py`](ch13_model_risk_sr26/ex06_change_management.py) |
 | Calibration box *Legal-currency date*; Cross-jurisdiction overlay: the EU AI Act (regulatory update, high-risk classification, penalty table); UK overlay: PRA SS1/23 | [`ex07_legal_currency_overlay.py`](ch13_model_risk_sr26/ex07_legal_currency_overlay.py) |
 | Immutable audit: Agent Audit Trail as work-in-progress pattern (append-only, cryptographically linked storage; transport-agnostic export) | [`ex08_aat_ledger.py`](ch13_model_risk_sr26/ex08_aat_ledger.py) |
