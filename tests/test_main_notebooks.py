@@ -37,12 +37,13 @@ FILES = {
 # stand between dollar signs (all three); the heading of section 7 no longer announces an escalation that the section
 # does not have, pandas marks the tables so that dollar amounts are not read as formulas, with the same mark in the
 # stored tables, the chains at the top and in section 23 are broken over two lines, because each was wider than the page
-# on GitHub, and a decision of the distributional shield says when the tail-probability limit was not enforced, as the
-# library's does (the two large ones); the cell that chooses the folder of the logs reads data/ unless all five logs are
-# next to the notebook, which was then run again (Agentic RAG). A notebook changed on purpose gets a new hash here.
+# on GitHub, a decision of the distributional shield says when the tail-probability limit was not enforced, and both
+# shields refuse a policy or parameters that are not valid, as the library's do (the two large ones); the cell that
+# chooses the folder of the logs reads data/ unless all five logs are next to the notebook, which was then run again
+# (Agentic RAG). A notebook changed on purpose gets a new hash here.
 HASHES = {
-    ALL: "5fcc584fbb7e20cddeeca14211c55f16de3dcf91e71802723e911f66073612e3",
-    NEGOTIATOR: "f30169d781db9bf3241a19803cbcb9431fc4ee68eeeecd5be655ec6038bda38f",
+    ALL: "7d59f55b25f0ff5f670ae1166b0d93117c9215e30d6078b7d6a8f3d2910a621d",
+    NEGOTIATOR: "012378216969157a80e458d0c38bd3a7cf815a62f1deb08af78efe9f1b343a74",
     RAG: "682bfd2b03f8250a8cb2c1d19920bfe15a59ab125af057e8b30239d69c7eaa1f",
 }
 # The five logs that Agentic RAG reads.
