@@ -18,7 +18,7 @@ from typing import Any, NamedTuple, Optional
 
 import numpy as np
 import pytest
-from pydantic import Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from agentic_spine import (DeterministicRiskShield, DistributionalRiskShield, DistributionalShieldDecision,
                            PortfolioState, ProposedAction, RiskPolicy, core_policy, make_base_portfolio)
@@ -193,7 +193,8 @@ def test_a_switch_may_be_a_number(name: str, switch: Any, plain: bool) -> None:
     ({"random_seed": [SEED, 1]}, {"random_seed": np.random.SeedSequence([SEED, 1])}),
     ({"student_t_df": 2}, {}),                                                   # normal returns have no use for it
     ({"student_t_df": None}, {}),
-], ids=["n_simulations", "random_seed", "two seeds", "a df that is not used", "no df"])
+    ({"stress_label": np.str_("base")}, {}),
+], ids=["n_simulations", "random_seed", "two seeds", "a df that is not used", "no df", "stress_label"])
 def test_a_shield_takes_numpy_numbers_and_seeds(settings: dict[str, Any], plain: dict[str, Any]) -> None:
     verdicts = {"BUY AAPL 100,000": "allow", "BUY NVDA 500,000": "escalate", "BUY TSLA 800,000": "reject"}
     for order, status in verdicts.items():
@@ -206,6 +207,20 @@ def test_a_shield_takes_numpy_numbers_and_seeds(settings: dict[str, Any], plain:
 def test_student_t_returns_need_a_df_above_two(df: Any) -> None:
     decision = decide("BUY AAPL 100,000", settings={"distribution": "student_t", "student_t_df": df})
     assert decision.status == "reject" and "fail" in decision.reason and "closed" in decision.reason
+
+
+def test_a_stress_multiplier_below_one_is_taken_as_it_is() -> None:
+    """Calmer markets are a setting like any other, and the record says so."""
+    decision = decide("BUY NVDA 500,000", settings={"stress_multiplier": 0.25})
+    plain = decide("BUY NVDA 500,000").distributional_report
+    assert (decision.status, decision.distributional_report.diagnostics["stress_multiplier"]) == ("allow", 0.25)
+    assert decision.distributional_report.var_95 == pytest.approx(plain.var_95 / 2, rel=0.02)
+
+
+def test_a_liquidity_switch_may_be_a_text_that_means_on() -> None:
+    inputs = {"book": THIN, "max_probability_loss_exceeds_limit": 0.05}
+    decision = decide("BUY NVDA 100,000", **inputs, escalate_on_liquidity="true")
+    assert as_json(decision) == as_json(decide("BUY NVDA 100,000", **inputs)) and decision.status == "escalate"
 
 
 def test_twenty_simulations_are_the_fewest() -> None:
@@ -477,13 +492,13 @@ def test_a_policy_that_is_changed_after_the_shield_was_built_is_checked_again() 
     assert_refused(shield.evaluate(proposal, BOOK), "loss_limit")
 
 
-@pytest.mark.parametrize("policy", [None, {}, core_policy, SimpleNamespace(**core_policy().model_dump())],
-                         ids=["None", "dict", "function", "namespace"])
-def test_what_is_not_a_policy_is_rejected_under_the_same_rule(policy: Any) -> None:
+@pytest.mark.parametrize("policy, name", [
+    (None, "NoneType"), ({}, "dict"), (core_policy, "function"),
+    (SimpleNamespace(**core_policy().model_dump()), "SimpleNamespace"),
+], ids=["None", "dict", "function", "namespace"])
+def test_what_is_not_a_model_is_no_policy(policy: Any, name: str) -> None:
     proposal = ProposedAction(symbol="AAPL", side="BUY", notional_value=100_000.0, rationale="r")
-    decision = DistributionalRiskShield(policy, N_SIMS, SEED).evaluate(proposal, BOOK)
-    assert (decision.status, decision.deterministic_rules) == ("reject", ["POLICY_VALIDITY_CHECK"])
-    assert decision.reason.startswith("Shield failed closed on ")
+    assert_refused(DistributionalRiskShield(policy, N_SIMS, SEED).evaluate(proposal, BOOK), name)
 
 
 class StricterPolicy(RiskPolicy):
@@ -506,7 +521,56 @@ def test_a_subclass_is_held_to_its_own_validation() -> None:
     policy.max_var_95 = 90_000.0
     assert_refused(shield.evaluate(proposal, BOOK), "max_var_95")
     policy.max_var_95, policy.max_cvar_95 = 75_000.0, 70_000.0
-    assert_refused(shield.evaluate(proposal, BOOK), "StricterPolicy")                    # no single field is the cause
+    assert_refused(shield.evaluate(proposal, BOOK), "CVaR is never below VaR")           # no single field is the cause
+
+
+class Desk(RiskPolicy):
+    """A desk's own limits. A field that is declared again without its bound has none, and takes NaN."""
+
+    desk_risk_limit: float = 1_000_000.0
+    max_gross_exposure_multiple: float = 1.6
+    max_symbol_weight: float = 0.45
+    max_adv_fraction: float = 0.15
+    max_var_95: float = 75_000.0
+    max_cvar_95: float = 95_000.0
+    loss_limit: float = 80_000.0
+    max_probability_loss_exceeds_limit: float = 0.05
+    watched: Any = None                                                  # a field that cannot be compared is not NaN
+
+
+class Untyped(BaseModel):
+    """A model that is not a RiskPolicy and takes anything."""
+
+    model_config = {"extra": "allow"}
+
+
+class Repairing(RiskPolicy):
+    """Its validation passes, and the gate still reads the NaN."""
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def repair(cls, value: Any) -> Any:
+        return 1.0 if value != value else value
+
+
+@pytest.mark.parametrize("limit", STOPPED_BY)
+def test_a_limit_of_nan_is_refused_whatever_the_class_accepts(limit: str) -> None:
+    order, inputs, status = STOPPED_BY[limit]
+    settings = {key: value for key, value in inputs.items() if key in RiskPolicy.model_fields}
+    side, symbol, notional = order.split()
+    proposal = ProposedAction(symbol=symbol, side=side, notional_value=float(notional.replace(",", "")), rationale="r")
+    fields = {**core_policy().model_dump(), **settings}
+
+    def ask(policy: Any) -> DistributionalShieldDecision:
+        return DistributionalRiskShield(policy, N_SIMS, SEED).evaluate(proposal, inputs.get("book", BOOK))
+
+    for policy in (Desk(**fields), Desk(**fields, watched=np.array([NAN, 1.0])), Untyped(**fields)):
+        assert as_json(ask(policy)) == as_json(decide(order, **inputs)) and ask(policy).status == status
+    for policy in (Desk(**{**fields, limit: NAN}), Desk(**{**fields, limit: "nan"}), Untyped(**{**fields, limit: NAN}),
+                   Untyped(**{**fields, limit: np.float32("nan")}), Untyped(**{**fields, limit: np.array([NAN])}),
+                   Untyped(**{**fields, limit: Decimal("NaN")}), Repairing(**fields).model_copy(update={limit: NAN}),
+                   Desk(**fields).model_copy(update={limit: "nan", "reject_on_tail_probability": False})):
+        assert_refused(ask(policy), limit)
 
 
 PARAMETERS = {"what": "shield's parameters are", "rule": "PARAMETER_VALIDITY_CHECK"}
@@ -519,9 +583,11 @@ PARAMETERS = {"what": "shield's parameters are", "rule": "PARAMETER_VALIDITY_CHE
     ("distribution", "Normal"), ("distribution", "student-t"), ("distribution", None),
     ("stress_multiplier", 0.0), ("stress_multiplier", -1.0), ("stress_multiplier", NAN), ("stress_multiplier", INF),
     ("stress_multiplier", None), ("stress_multiplier", "2"),
+    ("n_simulations", 1e5), ("n_simulations", "100"), ("stress_label", None), ("stress_label", 5),
 ], ids=["no simulation", "one simulation", "19 simulations", "n_simulations nan", "n_simulations None", "no seed",
         "generator", "bit generator", "old generator", "Normal", "student-t", "no distribution", "stress 0",
-        "stress -1", "stress nan", "stress inf", "stress None", "stress as text"])
+        "stress -1", "stress nan", "stress inf", "stress None", "stress as text", "1e5 simulations",
+        "n_simulations as text", "no label", "a number as label"])
 def test_a_parameter_that_makes_the_losses_meaningless_is_refused(name: str, value: Any) -> None:
     assert_refused(decide("BUY AAPL 100,000", settings={name: value}), name, **PARAMETERS)
     proposal = ProposedAction(symbol="AAPL", side="BUY", notional_value=100_000.0, rationale="r")
@@ -529,6 +595,13 @@ def test_a_parameter_that_makes_the_losses_meaningless_is_refused(name: str, val
     assert shield.evaluate(proposal, BOOK).status == "allow"
     setattr(shield, name, value)                                                         # after it was built
     assert_refused(shield.evaluate(proposal, BOOK), name, **PARAMETERS)
+
+
+@pytest.mark.parametrize("df", [None, NAN, INF, "5"], ids=["None", "nan", "inf", "text"])
+def test_a_df_that_student_t_returns_cannot_have_is_named(df: Any) -> None:
+    settings = {"distribution": "student_t", "student_t_df": df}
+    assert_refused(decide("BUY AAPL 100,000", settings=settings), "student_t_df", **PARAMETERS)
+    assert decide("BUY AAPL 100,000", settings={"student_t_df": df}).status == "allow"   # normal returns do not use it
 
 
 def test_the_policy_is_looked_at_before_the_parameters() -> None:

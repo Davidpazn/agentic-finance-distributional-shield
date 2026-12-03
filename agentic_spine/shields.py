@@ -13,16 +13,24 @@ says so: the rules list TAIL_PROBABILITY_NOT_ENFORCED in place of the check, the
 report records the switch and the limit, and the reason names a breach that was let
 through. Ported in semantics from the giant distributional-shield notebook.
 
-What fails closed. At every decision, before the first gate, the full shield puts the
-policy through its own validation again and checks its own parameters: ``model_copy``
-and an assignment do not validate, and a limit of NaN would leave its gate open,
-because nothing is greater than NaN. What does not pass is refused. That is a reject
-that names the fields, under POLICY_VALIDITY_CHECK or PARAMETER_VALIDITY_CHECK, two
-rules that are listed only then. The minimal gate checks its two parameters in the
-same way. Infinity is valid where the policy accepts it, and means that there is no
-limit. The catch-all at the end of the full shield turns any other error into a reject
-rather than a silent allow. The proposal and the portfolio are not validated again:
-they are taken as they were given.
+What fails closed. ``evaluate`` returns a decision whatever it is given. At every
+decision, before the first gate, the full shield puts the proposal, the portfolio
+state and the policy through their own validation again and checks its own
+parameters: ``model_copy`` and an assignment do not validate, and a limit or a
+portfolio value of NaN would leave gates open, because nothing is above or below NaN.
+What does not pass is refused, and so are a field that is NaN, even if its class accepts
+it, and one that a gate would read as something else than the validation does. That is
+a reject that names the input and its fields, under PROPOSAL_VALIDITY_CHECK,
+PORTFOLIO_VALIDITY_CHECK, POLICY_VALIDITY_CHECK or PARAMETER_VALIDITY_CHECK, four rules
+that are listed only then. The minimal gate does the same with its proposal and its two
+parameters. The catch-all at the end of both shields turns any other error into a
+reject rather than a silent allow.
+
+What is taken as given. The rest of what the contracts accept can still open a gate: an
+infinite limit, which means that there is none; a portfolio of infinite value, in which
+no position has a weight; an infinite daily volume, for which no trade is too large;
+and a covariance that is symmetric but not a covariance, such as zeros or a negative
+variance, with which the simulated losses are too small.
 """
 from __future__ import annotations
 
@@ -60,6 +68,14 @@ def _is_number(value: Any) -> bool:
         return False
 
 
+def _is_nan(value: Any) -> bool:
+    """Whether a value is NaN, of whatever type: nothing else differs from itself."""
+    try:
+        return bool(value != value)
+    except Exception:
+        return False
+
+
 def _is_list_of_symbols(entries: Any) -> bool:
     """Whether a restricted list reads the same at every decision.
 
@@ -70,6 +86,79 @@ def _is_list_of_symbols(entries: Any) -> bool:
                 and all(isinstance(entry, str) for entry in entries))
     except TypeError:
         return False
+
+
+def _held_to_contract(given: Any) -> tuple[list[str], Any]:
+    """What is wrong with a proposal, a portfolio state or a policy by its own validation, and the validated copy.
+
+    A field stands for itself. A check of several fields has none, so its message stands for it, and what is not a model
+    at all is named by its class.
+    """
+    if not isinstance(given, BaseModel):
+        return [type(given).__name__], None
+    try:
+        validated = type(given).model_validate(dict(given))
+        # A subclass that gives a limit another default drops its bound, and its own validation then accepts NaN. The
+        # gates read what was given, so a NaN that a validator repairs counts too.
+        return list(dict.fromkeys(name for name, value in (*given, *validated) if _is_nan(value))), validated
+    except ValidationError as error:
+        return list(dict.fromkeys(
+            str(item["loc"][0]) if item["loc"] else item["msg"].removeprefix("Value error, ").rstrip(".")
+            for item in error.errors()
+        )), None
+
+
+# The gates read what they are given and not the validated copy, which has turned an integer into a float: the record
+# would change with it. So the next two functions, and the one for the policy in the full shield, look a second time at
+# the fields that can pass validation and still say something else to a gate.
+def _invalid_proposal_fields(proposal: Any) -> list[str]:
+    if not isinstance(getattr(proposal, "symbol", ""), str):
+        return ["symbol"]  # validation strips the symbol first, which raises for anything but a text
+    invalid, validated = _held_to_contract(proposal)
+    # Validation reads " gme" as GME, where a gate finds it on no restricted list, and b"option" as an option, where a
+    # gate counts it without its delta.
+    return invalid or [name for name in ("symbol", "asset_class")
+                       if getattr(proposal, name) != getattr(validated, name)]
+
+
+def _invalid_portfolio_fields(portfolio_state: Any) -> list[str]:
+    invalid, validated = _held_to_contract(portfolio_state)
+    # Validation decodes b"AAPL", where a gate finds no position, and reads an iterator to its end, where a gate finds
+    # no symbol.
+    return invalid or [name for name in ("symbols", "current_exposure")
+                       if list(getattr(portfolio_state, name)) != list(getattr(validated, name))]
+
+
+def _in_record(value: Any) -> Any:
+    """None, a number and a text as they are, if JSON can hold them, and anything else as Python writes it."""
+    try:
+        if value is None or isinstance(value, (int, float)) and -1e300 < value < 1e300:
+            return value
+        text = value if isinstance(value, str) else repr(value)
+        return str.encode(text, "utf-8", "backslashreplace").decode()
+    except Exception:
+        return "unprintable"
+
+
+def _refused_payload(proposal: Any) -> dict[str, Any]:
+    """What a record can hold of a proposal that is refused."""
+    try:
+        held = dict(proposal) if isinstance(proposal, (BaseModel, dict)) else {"proposal": proposal}
+        return {str(_in_record(name)): _in_record(value) for name, value in held.items()}
+    except Exception:
+        return {}
+
+
+def _failed_closed(error: Exception) -> str:
+    """The reason of a reject that an unexpected error ended in.
+
+    The error's type is surfaced so genuine bugs stay visible in the audit trail instead of hiding behind a generic
+    message.
+    """
+    try:
+        return _in_record(f"Shield failed closed on {type(error).__name__}: {error}")
+    except Exception:
+        return "Shield failed closed on an error that cannot be printed"
 
 
 class DeterministicRiskShield:
@@ -92,40 +181,53 @@ class DeterministicRiskShield:
     def evaluate(self, proposal: ProposedAction) -> DeterministicShieldDecision:
         checked_rules: list[str] = []
 
-        # At every decision, because both can be changed after the shield is built. Listed only when it refuses.
-        invalid = self._invalid_parameters()
-        if invalid:
-            return DeterministicShieldDecision(
-                status="reject",
-                reason=f"The shield's parameters are not valid ({', '.join(invalid)}); failing closed.",
-                checked_rules=["PARAMETER_VALIDITY_CHECK"],
-            )
+        try:
+            # At every decision, because all of them can be changed after they are built. Listed only when they refuse.
+            for rule, what, find_invalid in (
+                ("PROPOSAL_VALIDITY_CHECK", "proposal is", lambda: _invalid_proposal_fields(proposal)),
+                ("PARAMETER_VALIDITY_CHECK", "shield's parameters are", self._invalid_parameters),
+            ):
+                checked_rules[:] = [rule]
+                invalid = find_invalid()
+                if invalid:
+                    return DeterministicShieldDecision(
+                        status="reject",
+                        reason=f"The {what} not valid ({', '.join(invalid)}); failing closed.",
+                        checked_rules=checked_rules,
+                    )
 
-        checked_rules.append("RESTRICTED_LIST_CHECK")
-        # Normalized here so case or whitespace variants cannot slip past the check, in an entry added later either.
-        if proposal.symbol in {entry.strip().upper() for entry in self.restricted_list}:
+            checked_rules[:] = ["RESTRICTED_LIST_CHECK"]
+            # Normalized here so case or whitespace variants cannot slip past the check, in an entry added later either.
+            if proposal.symbol in {entry.strip().upper() for entry in self.restricted_list}:
+                return DeterministicShieldDecision(
+                    status="reject",
+                    reason=f"Symbol {proposal.symbol} is restricted.",
+                    checked_rules=checked_rules,
+                )
+
+            checked_rules.append("NOTIONAL_LIMIT_CHECK")
+            if proposal.notional_value > self.desk_risk_limit:
+                return DeterministicShieldDecision(
+                    status="reject",
+                    reason=(
+                        f"Notional ${proposal.notional_value:,.2f} exceeds desk limit "
+                        f"${self.desk_risk_limit:,.2f}."
+                    ),
+                    checked_rules=checked_rules,
+                )
+
             return DeterministicShieldDecision(
-                status="reject",
-                reason=f"Symbol {proposal.symbol} is restricted.",
+                status="allow",
+                reason="All deterministic checks passed.",
                 checked_rules=checked_rules,
             )
 
-        checked_rules.append("NOTIONAL_LIMIT_CHECK")
-        if proposal.notional_value > self.desk_risk_limit:
+        except Exception as error:
             return DeterministicShieldDecision(
                 status="reject",
-                reason=(
-                    f"Notional ${proposal.notional_value:,.2f} exceeds desk limit "
-                    f"${self.desk_risk_limit:,.2f}."
-                ),
+                reason=_failed_closed(error),
                 checked_rules=checked_rules,
             )
-
-        return DeterministicShieldDecision(
-            status="allow",
-            reason="All deterministic checks passed.",
-            checked_rules=checked_rules,
-        )
 
 
 class DistributionalRiskShield:
@@ -273,16 +375,11 @@ class DistributionalRiskShield:
 
     def _invalid_policy_fields(self) -> list[str]:
         """The fields that fail the policy's own validation, and those that a gate would read as less strict than it."""
-        try:
-            validated = type(self.policy).model_validate(dict(self.policy))
-        except ValidationError as error:
-            # A check of several fields together, which a subclass may have, names none: the class stands for them.
-            return list(dict.fromkeys(
-                str((*item["loc"], type(self.policy).__name__)[0]) for item in error.errors()
-            ))
-        # The gates read the policy itself. The validated copy has turned an integer limit into a float, and the record
-        # would change with it. So two fields need a second look: validation takes the text "false" as off, where a gate
-        # takes it as on, and it reads an iterator to its end and decodes bytes, where a gate finds no symbol.
+        invalid, validated = _held_to_contract(self.policy)
+        if invalid:
+            return invalid
+        # Validation takes the text "false" as off, where a gate takes it as on, and it reads an iterator to its end and
+        # decodes bytes, where a gate finds no symbol.
         valid = {
             "restricted_list": _is_list_of_symbols(self.policy.restricted_list),
             "escalate_on_liquidity": bool(self.policy.escalate_on_liquidity) == validated.escalate_on_liquidity,
@@ -292,15 +389,19 @@ class DistributionalRiskShield:
     def _invalid_parameters(self) -> list[str]:
         """The parameters with which the simulated losses would mean nothing, or would change when asked again."""
         valid = {
-            # The worst 5% of fewer than 20 losses is less than one loss.
-            "n_simulations": _is_number(self.n_simulations) and self.n_simulations >= 20,
+            # The worst 5% of fewer than 20 losses is less than one loss. A float is no number of draws, not even 1e5.
+            "n_simulations": isinstance(self.n_simulations, (int, np.integer)) and self.n_simulations >= 20,
             # With no seed, or with a generator, which moves on, an order could be sent again until a draw allows it.
             "random_seed": not (self.random_seed is None or isinstance(
                 self.random_seed, (np.random.Generator, np.random.BitGenerator, np.random.RandomState))),
             # Any other name would draw Student-t returns under a record that does not say so.
             "distribution": self.distribution in ("normal", "student_t"),
+            # Normal returns have no use for it. A number of two or less is named by the simulation.
+            "student_t_df": self.distribution != "student_t" or (
+                _is_number(self.student_t_df) and self.student_t_df < math.inf),
             # At zero or below there would be no losses.
             "stress_multiplier": _is_number(self.stress_multiplier) and 0 < self.stress_multiplier < math.inf,
+            "stress_label": isinstance(self.stress_label, str),  # the risk report holds it
         }
         return [name for name, is_valid in valid.items() if not is_valid]
 
@@ -340,32 +441,28 @@ class DistributionalRiskShield:
     ) -> DistributionalShieldDecision:
         audit_id = str(uuid.uuid4())[:8]
         evaluated_rules: list[str] = []
-        payload = proposal.model_dump(mode="json")
+        payload: dict[str, Any] = {}
 
         try:
-            # The shield looks at itself before it looks at the order. These two rules are listed only when they refuse,
-            # so the record of a valid policy begins with the first gate.
-            evaluated_rules.append("POLICY_VALIDITY_CHECK")
-            invalid = self._invalid_policy_fields()
-            if invalid:
-                return DistributionalShieldDecision(
-                    audit_id=audit_id,
-                    status="reject",
-                    reason=f"The risk policy is not valid ({', '.join(invalid)}); failing closed.",
-                    deterministic_rules=evaluated_rules,
-                    proposal_payload=payload,
-                )
-
-            evaluated_rules[:] = ["PARAMETER_VALIDITY_CHECK"]
-            invalid = self._invalid_parameters()
-            if invalid:
-                return DistributionalShieldDecision(
-                    audit_id=audit_id,
-                    status="reject",
-                    reason=f"The shield's parameters are not valid ({', '.join(invalid)}); failing closed.",
-                    deterministic_rules=evaluated_rules,
-                    proposal_payload=payload,
-                )
+            # What the shield is given and what it stands on come before the first gate. These rules are listed only
+            # when they refuse, so the record of a decision begins with the first gate if everything is valid.
+            for rule, what, find_invalid in (
+                ("PROPOSAL_VALIDITY_CHECK", "proposal is", lambda: _invalid_proposal_fields(proposal)),
+                ("PORTFOLIO_VALIDITY_CHECK", "portfolio state is", lambda: _invalid_portfolio_fields(portfolio_state)),
+                ("POLICY_VALIDITY_CHECK", "risk policy is", self._invalid_policy_fields),
+                ("PARAMETER_VALIDITY_CHECK", "shield's parameters are", self._invalid_parameters),
+            ):
+                evaluated_rules[:] = [rule]
+                invalid = find_invalid()
+                if invalid:
+                    return DistributionalShieldDecision(
+                        audit_id=audit_id,
+                        status="reject",
+                        reason=f"The {what} not valid ({', '.join(invalid)}); failing closed.",
+                        deterministic_rules=evaluated_rules,
+                        proposal_payload=payload or _refused_payload(proposal),
+                    )
+                payload = payload or proposal.model_dump(mode="json")  # once the proposal has passed
 
             evaluated_rules[:] = ["RESTRICTED_LIST_CHECK"]
             restricted = {entry.strip().upper() for entry in self.policy.restricted_list}
@@ -582,13 +679,11 @@ class DistributionalRiskShield:
             )
 
         except Exception as error:
-            # Deliberate catch-all: any unexpected failure inside the shield must fail
-            # closed. The exception type is surfaced so genuine bugs stay visible in
-            # the audit trail instead of hiding behind a generic message.
+            # Deliberate catch-all: any unexpected failure inside the shield must fail closed.
             return DistributionalShieldDecision(
                 audit_id=audit_id,
                 status="reject",
-                reason=f"Shield failed closed on {type(error).__name__}: {error}",
+                reason=_failed_closed(error),
                 deterministic_rules=evaluated_rules,
-                proposal_payload=payload,
+                proposal_payload=payload or _refused_payload(proposal),
             )
