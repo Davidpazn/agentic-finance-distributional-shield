@@ -86,6 +86,9 @@ NOTEBOOKS = {"main": sum(fnmatch.fnmatch(name, "notebooks/*.ipynb") for name in 
 SKILLS = {name.split("/")[2] for name in FILES if fnmatch.fnmatch(name, "harness/skills/*/SKILL.md")}
 CSVS = {name.split("/")[1] for name in FILES if fnmatch.fnmatch(name, "data/*.csv")}
 POLICY_FIELDS = set(agentic_spine.RiskPolicy.model_fields)
+RULES = set(re.findall(r'"([A-Z]+(?:_[A-Z]+)+)"', read("agentic_spine/shields.py")))
+# The rules under which a shield refuses what it is given. The fourth rule of this kind is about the shield itself.
+INPUT_RULES = {rule for rule in RULES if rule.endswith("_VALIDITY_CHECK")} - {"PARAMETER_VALIDITY_CHECK"}
 
 
 def chapter_number(folder: str) -> str:
@@ -556,7 +559,8 @@ def check_skills(text: str) -> Finding:
 
 def check_policy_fields(text: str) -> Finding:
     """Where it explains the policy (names two or more of its fields), every such name is a field of RiskPolicy."""
-    others = {"agentic_spine", *dir(agentic_spine)}                              # `core_policy` is no field, but it exists
+    # `core_policy` and `model_copy` are no fields, but they exist.
+    others = {"agentic_spine", *dir(agentic_spine), *dir(agentic_spine.RiskPolicy)}
     listed: set[str] = set()
     for section in re.split(r"^#{1,6} ", prose(text), flags=re.MULTILINE):
         matches = [re.fullmatch(r"(?:RiskPolicy\.)?([a-z]+(?:_[a-z0-9]+)+)(?:\s*=.*)?", span) for span in spans(section)]
@@ -565,6 +569,15 @@ def check_policy_fields(text: str) -> Finding:
     known = ", ".join(sorted(POLICY_FIELDS))
     return Finding(sorted(listed), [f"policy field {name}: RiskPolicy has no such field; it has {known}"
                                     for name in sorted(listed - POLICY_FIELDS)])
+
+
+def check_rules(text: str) -> Finding:
+    """Every name in capitals with an underscore is a rule of the shields, and no input that they refuse is left out."""
+    claims = [span for span in spans(prose(text)) if re.fullmatch(r"[A-Z0-9]+(?:_[A-Z0-9]+)+", span)]
+    left_out = INPUT_RULES - set(claims) if INPUT_RULES & set(claims) else set()
+    return Finding(claims, [f"rule {name}: the shields have no such rule; they have {', '.join(sorted(RULES))}"
+                            for name in claims if name not in RULES]
+                   + [f"rule {name}: not named, but the shields refuse an input under it" for name in sorted(left_out)])
 
 
 NOT_OFFERED = {
@@ -601,6 +614,7 @@ CHECKS: dict[str, Callable[[str], Finding]] = {
     "a layout tree": check_layout,
     "the skills": check_skills,
     "the policy's fields": check_policy_fields,
+    "the shields' rules": check_rules,
     "what does not exist": check_nothing_else_is_offered,
 }
 
@@ -689,6 +703,8 @@ limit 95000.0
 ## The policy
 
 In a `RiskPolicy`, such as that of `core_policy()`, `max_var_95` and `max_cvar_95` are limits; **`long_only`** is a switch.
+What is not valid, for example after `model_copy`, is refused: a trade under the rule `PROPOSAL_VALIDITY_CHECK`, a
+portfolio under `PORTFOLIO_VALIDITY_CHECK` and a policy under `POLICY_VALIDITY_CHECK`.
 
 ## Data
 
@@ -742,6 +758,9 @@ FALSE_CLAIMS = [                                  # the check, the true text, th
     ("the skills", f"`{min(SKILLS)}`", f"`{min(SKILLS)}`, `auto-approve`", "auto-approve"),
     ("the policy's fields", "`max_cvar_95`", "`max_cvar`", "policy field max_cvar:"),
     ("the policy's fields", "`long_only`", "`long_only_mode`", "policy field long_only_mode:"),
+    ("the shields' rules", "`POLICY_VALIDITY_CHECK`", "`POLICY_CHECK`", "rule POLICY_CHECK:"),
+    ("the shields' rules", "`PORTFOLIO_VALIDITY_CHECK`", "one of its own",
+     "rule PORTFOLIO_VALIDITY_CHECK: not named"),
     ("what does not exist", "# Sample", "# Sample\n\n`pip install agentic-spine`", "not on PyPI"),
     ("what does not exist", "# Sample", "# Sample\n\n[run](https://colab.research.google.com/x)", "Colab"),
     ("what does not exist", "# Sample", "# Sample\n\n![DOI](https://zenodo.org/badge/1.svg)", "no DOI"),

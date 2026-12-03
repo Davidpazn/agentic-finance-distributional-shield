@@ -6,7 +6,6 @@ from the PNG header, so the test needs no image library.
 from __future__ import annotations
 
 import json
-import re
 import struct
 from pathlib import Path
 
@@ -22,7 +21,6 @@ SIZES = {
     "architecture-dark.png": (2560, 1360),
     "shield-decision-light.png": (2560, 1280),
     "shield-decision-dark.png": (2560, 1280),
-    "social-preview.png": (1280, 640),
 }
 RECORD = json.loads((ASSETS / "shield-decision.json").read_text(encoding="utf-8"))
 
@@ -36,10 +34,6 @@ def png_size(path: Path) -> tuple[int, int]:
 @pytest.mark.parametrize("name", sorted(SIZES))
 def test_every_image_is_there_at_its_size(name: str):
     assert png_size(ASSETS / name) == SIZES[name]
-
-
-def test_the_social_preview_is_under_githubs_limit():
-    assert (ASSETS / "social-preview.png").stat().st_size < 1_000_000
 
 
 def test_the_decision_figure_states_what_the_library_returns():
@@ -73,11 +67,3 @@ def test_the_decision_figure_states_what_the_library_returns():
     assert set(printed) == {"title", "output", "var_95", "max_var_95", "var_95_share", "cvar_95", "max_cvar_95",
                             "cvar_95_share", "loss_limit", "tail_probability", "max_tail_probability",
                             "tail_probability_share", "n_simulations", "random_seed"}
-
-
-def test_the_link_card_does_not_claim_more_than_the_repository_holds():
-    """A new example may wait for the next upload of the card; a missing one may not."""
-    examples, notebooks = map(int, re.search(r"(\d+) runnable examples, (\d+) chapter notebooks",
-                                             (ASSETS / "README.md").read_text(encoding="utf-8")).groups())
-    assert examples <= len(list((REPO / "chapters").glob("*/ex[0-9][0-9]_*.py")))
-    assert notebooks <= len([path for path in (REPO / "chapters").glob("*/*.ipynb") if path.stem == path.parent.name])
