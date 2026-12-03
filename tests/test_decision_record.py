@@ -14,8 +14,8 @@ from typing import Any, NamedTuple, Optional
 import numpy as np
 import pytest
 
-from agentic_spine import (DistributionalRiskShield, DistributionalShieldDecision, PortfolioState, ProposedAction,
-                           RiskPolicy, core_policy, make_base_portfolio)
+from agentic_spine import (DeterministicRiskShield, DistributionalRiskShield, DistributionalShieldDecision,
+                           PortfolioState, ProposedAction, RiskPolicy, core_policy, make_base_portfolio)
 from experiments.execution_spine import b3_audit_rows, build_packet, run_b3
 
 SEED, N_SIMS = 20260131, 20_000
@@ -130,6 +130,102 @@ def test_the_verdicts_are_the_ones_written_down_with_the_switch_on_and_off(trade
 
 
 # --------------------------------------------------------------------------- #
+# Valid in other forms: the shield reads a policy as it is, and records it so
+# --------------------------------------------------------------------------- #
+LIMITS = ["desk_risk_limit", "max_gross_exposure_multiple", "max_symbol_weight", "max_adv_fraction", "max_var_95",
+          "max_cvar_95", "loss_limit"]                                # and the probability, which cannot be above one
+
+
+def as_json(decision: DistributionalShieldDecision) -> str:
+    return decision.model_dump_json(exclude={"audit_id"})
+
+
+@pytest.mark.parametrize("order, inputs, status, reason, recorded", [
+    # `model_copy` leaves a whole number a whole number, and so does the record.
+    ("BUY NVDA 500,000", {"max_cvar_95": 95_000}, "escalate", "CVaR 95% $98,245.88 exceeds limit $95,000.00.",
+     '"max_cvar_95":95000,'),
+    # Infinity is how a policy says that there is no limit. JSON has no word for it.
+    ("BUY NVDA 500,000", {"max_var_95": float("inf"), "max_cvar_95": float("inf")}, "allow",
+     "All deterministic and distributional checks passed.", '"max_var_95":null,"max_cvar_95":null,'),
+    ("BUY TSLA 800,000", {"book": THIN, **dict.fromkeys(LIMITS, float("inf"))}, "allow",
+     "All deterministic and distributional checks passed.", '"loss_limit":null,'),
+    ("BUY AAPL 1,200,000", {"desk_risk_limit": Decimal(1_000_000)}, "reject",
+     "Notional $1,200,000.00 exceeds desk limit $1,000,000.00.", '"distributional_report":null'),
+    ("BUY NVDA 400,000", {"max_probability_loss_exceeds_limit": np.float32(0.03)}, "reject",
+     "Tail-loss probability 3.58% exceeds limit 3.00%.", '"loss_limit":80000.0,'),
+    ("BUY GME 250,000", {"restricted_list": (" gme ", "AMC")}, "reject", "Symbol GME is restricted.",
+     '"deterministic_rules":["RESTRICTED_LIST_CHECK"]'),
+    ("BUY GME 250,000", {"restricted_list": {"GME"}}, "reject", "Symbol GME is restricted.",
+     '"deterministic_rules":["RESTRICTED_LIST_CHECK"]'),
+    # A text counts as on, so these two are stricter than validation, which reads "false" as off.
+    ("SELL JPM 300,000", {"long_only": "false"}, "reject", CASES["long only"].reason, '"LONG_ONLY_CHECK"]'),
+    ("BUY TSLA 800,000", {"reject_on_tail_probability": "false"}, "reject", CASES["tail probability"].reason,
+     '"TAIL_PROBABILITY_CHECK"'),
+], ids=["whole number", "no VaR and CVaR limit", "no limit but the probability", "Decimal", "float32", "tuple", "set",
+        "long_only as text", "reject_on_tail_probability as text"])
+def test_a_valid_policy_is_read_as_it_is(order: str, inputs: dict[str, Any], status: str, reason: str,
+                                         recorded: str) -> None:
+    decision = decide(order, **inputs)
+    assert (decision.status, decision.reason) == (status, reason)
+    assert recorded in as_json(decision)
+
+
+@pytest.mark.parametrize("switch, plain", [(1, True), (np.True_, True), (0, False), (np.False_, False)],
+                         ids=["1", "np.True_", "0", "np.False_"])
+@pytest.mark.parametrize("name", ["long_only", "reject_on_tail_probability", "escalate_on_liquidity"])
+def test_a_switch_may_be_a_number(name: str, switch: Any, plain: bool) -> None:
+    for order in ("SELL JPM 300,000", "BUY NVDA 100,000", "BUY NVDA 400,000"):
+        inputs = {"book": THIN, "max_probability_loss_exceeds_limit": 0.01}
+        assert as_json(decide(order, **inputs, **{name: switch})) == as_json(decide(order, **inputs, **{name: plain}))
+
+
+@pytest.mark.parametrize("settings, plain", [
+    ({"n_simulations": np.int64(N_SIMS)}, {}),
+    ({"random_seed": np.int64(SEED)}, {}),
+    ({"random_seed": [SEED, 1]}, {"random_seed": np.random.SeedSequence([SEED, 1])}),
+    ({"student_t_df": 2}, {}),                                                   # normal returns have no use for it
+    ({"student_t_df": None}, {}),
+], ids=["n_simulations", "random_seed", "two seeds", "a df that is not used", "no df"])
+def test_a_shield_takes_numpy_numbers_and_seeds(settings: dict[str, Any], plain: dict[str, Any]) -> None:
+    for order in ("BUY AAPL 100,000", "BUY NVDA 500,000", "BUY TSLA 800,000"):
+        assert as_json(decide(order, settings=settings)) == as_json(decide(order, settings=plain))
+
+
+@pytest.mark.parametrize("df", [2, 0, float("nan"), None, "5"])
+def test_student_t_returns_need_a_df_above_two(df: Any) -> None:
+    decision = decide("BUY AAPL 100,000", settings={"distribution": "student_t", "student_t_df": df})
+    assert decision.status == "reject" and "fail" in decision.reason and "closed" in decision.reason
+
+
+def test_twenty_simulations_are_the_fewest() -> None:
+    """Enough for one loss in the worst 5%. The record says how many there were."""
+    decision = decide("BUY AAPL 100,000", settings={"n_simulations": 20})
+    assert decision.status in ("allow", "escalate", "reject") and decision.deterministic_rules == RULES
+    assert decision.distributional_report.simulated_losses == 20
+
+
+@pytest.mark.parametrize("limit, restricted, order, status, rules, reason", [
+    (1_000_000.0, ["GME"], "BUY AAPL 1,000,000", "allow", 2, "All deterministic checks passed."),
+    (1_000_000, ["GME"], "BUY AAPL 1,200,000", "reject", 2,
+     "Notional $1,200,000.00 exceeds desk limit $1,000,000.00."),
+    (Decimal(1_000_000), [], "BUY AAPL 1,200,000", "reject", 2,
+     "Notional $1,200,000.00 exceeds desk limit $1,000,000.00."),
+    (float("inf"), [], "BUY AAPL 1,000,000,000", "allow", 2, "All deterministic checks passed."),
+    (0, [], "BUY AAPL 1", "reject", 2, "Notional $1.00 exceeds desk limit $0.00."),
+    (1_000_000.0, [" gme "], "BUY GME 1", "reject", 1, "Symbol GME is restricted."),
+    (1_000_000.0, ("GME",), "BUY GME 1", "reject", 1, "Symbol GME is restricted."),
+    (1_000_000.0, (name for name in ["GME"]), "BUY GME 1", "reject", 1, "Symbol GME is restricted."),
+], ids=["allowed", "whole number", "Decimal", "no limit", "no trade", "restricted", "tuple", "generator"])
+def test_the_minimal_gate_decides_as_written_down(limit: Any, restricted: Any, order: str, status: str, rules: int,
+                                                  reason: str) -> None:
+    side, symbol, notional = order.split()
+    proposal = ProposedAction(symbol=symbol, side=side, notional_value=float(notional.replace(",", "")), rationale="r")
+    shield, names = DeterministicRiskShield(limit, restricted), ["RESTRICTED_LIST_CHECK", "NOTIONAL_LIMIT_CHECK"]
+    for _ in range(2):
+        assert list(shield.evaluate(proposal).model_dump().values()) == [status, reason, names[:rules]]
+
+
+# --------------------------------------------------------------------------- #
 # With the switch off: the record says that the limit is not enforced
 # --------------------------------------------------------------------------- #
 OFF = {"reject_on_tail_probability": False}
@@ -219,6 +315,7 @@ def recorded_limit(decision: DistributionalShieldDecision) -> Any:
 @pytest.mark.parametrize("limit, recorded, finding", [
     (None, None, "cannot be compared with limit None"),
     ("3%", "'3%'", "cannot be compared with limit '3%'"),
+    ("0.03", "'0.03'", "cannot be compared with limit '0.03'"),
     (float("nan"), "nan", "cannot be compared with limit nan"),
     (np.array([0.03, 0.04]), "array([0.03, 0.04])", "cannot be compared with limit array([0.03, 0.04])"),
     (np.array("0.03"), "array('0.03', dtype='<U4')", "cannot be compared with limit array('0.03', dtype='<U4')"),
@@ -232,8 +329,8 @@ def recorded_limit(decision: DistributionalShieldDecision) -> Any:
     (Decimal("0.03"), 0.03, "exceeds limit 3.00%"),
     (np.float32(0.03), float(np.float32(0.03)), "exceeds limit 3.00%"),
     (0, 0.0, "exceeds limit 0.00%"),
-], ids=["None", "text", "nan", "two numbers", "text array", "Decimal NaN", "unreadable", "half a character", "array",
-        "-inf", "Decimal too large for a float", "Fraction", "Decimal", "float32", "int"])
+], ids=["None", "text", "a number as text", "nan", "two numbers", "text array", "Decimal NaN", "unreadable",
+        "half a character", "array", "-inf", "Decimal too large for a float", "Fraction", "Decimal", "float32", "int"])
 def test_the_reason_says_so_when_the_limit_is_broken_or_cannot_be_compared(limit: Any, recorded: Any,
                                                                            finding: str) -> None:
     for order, status, reason, probability in (
