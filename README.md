@@ -92,7 +92,7 @@ To work through the notebooks, start `.venv/bin/jupyter lab chapters/`.
 The library needs numpy and Pydantic and nothing else. Install it from a release:
 
 ```bash
-pip install "git+https://github.com/Davidpazn/agentic-finance-distributional-shield@v1.0.1"
+pip install "git+https://github.com/Davidpazn/agentic-finance-distributional-shield@v1.0.2"
 ```
 
 ```python
@@ -121,10 +121,12 @@ The shield judges every trade against a `RiskPolicy`. `core_policy()` is the tea
 - **Rejected:** a symbol on `restricted_list`, a trade above `desk_risk_limit`, or a resulting portfolio whose gross exposure is above `max_gross_exposure_multiple`, whose largest position is above `max_symbol_weight`, or whose chance of losing more than `loss_limit` is above `max_probability_loss_exceeds_limit`.
 - **Sent to a person:** a trade above `max_adv_fraction` of the symbol's average daily volume, or a resulting portfolio whose VaR is above `max_var_95` or whose CVaR is above `max_cvar_95`.
 
+The shield validates the trade, the portfolio and the policy again at every decision, because `model_copy` does not. If one of them does not pass, the trade is rejected: the rule is then `PROPOSAL_VALIDITY_CHECK`, `PORTFOLIO_VALIDITY_CHECK` or `POLICY_VALIDITY_CHECK`, and the reason names the fields or the check that failed.
+
 Three switches change those answers. Know what "off" means before you set one:
 
 - **`long_only`** is off by default, and `core_policy()` turns it on. On, a trade that would leave its symbol short is rejected. Off, short positions are allowed, within the other limits.
-- **`reject_on_tail_probability`** is on by default. On, a trade is rejected when the chance of losing more than `loss_limit` is too high. Off, that limit is not enforced: a breach is neither rejected nor escalated, and a trade that meets every other limit is allowed.
+- **`reject_on_tail_probability`** is on by default. On, a trade is rejected when the chance of losing more than `loss_limit` is too high. Off, that limit is not enforced: a breach is neither rejected nor escalated, and a trade that meets every other limit is allowed. The decision says so: its rules list `TAIL_PROBABILITY_NOT_ENFORCED`, and its reason names the breach.
 - **`escalate_on_liquidity`** is on by default. On, a trade above its share of daily volume, or in a symbol without a volume estimate, goes to a person. Off is stricter: the trade is rejected at once.
 
 The second one can let a breach through. Here the limit is 3% instead of 5%, and the same trade is judged with the switch on, then off:

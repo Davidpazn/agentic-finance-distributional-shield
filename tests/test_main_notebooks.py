@@ -37,12 +37,13 @@ FILES = {
 # stand between dollar signs (all three); the heading of section 7 no longer announces an escalation that the section
 # does not have, pandas marks the tables so that dollar amounts are not read as formulas, with the same mark in the
 # stored tables, the chains at the top and in section 23 are broken over two lines, because each was wider than the page
-# on GitHub, and a decision of the distributional shield says when the tail-probability limit was not enforced, as the
-# library's does (the two large ones); the cell that chooses the folder of the logs reads data/ unless all five logs are
-# next to the notebook, which was then run again (Agentic RAG). A notebook changed on purpose gets a new hash here.
+# on GitHub, a decision of the distributional shield says when the tail-probability limit was not enforced, and both
+# shields refuse a proposal, a portfolio, a policy or parameters that are not valid, as the library's do (the two large
+# ones); the cell that chooses the folder of the logs reads data/ unless all five logs are next to the notebook, which
+# was then run again (Agentic RAG). A notebook changed on purpose gets a new hash here.
 HASHES = {
-    ALL: "5fcc584fbb7e20cddeeca14211c55f16de3dcf91e71802723e911f66073612e3",
-    NEGOTIATOR: "f30169d781db9bf3241a19803cbcb9431fc4ee68eeeecd5be655ec6038bda38f",
+    ALL: "ea4cc91b05dc135dee6b6ccf30689076a2f92dc8243c17aecefd2782b9f4f083",
+    NEGOTIATOR: "7021cddb7f786f5a59df6360c4faafbc2f096be5011c6d2ae2792744b18cae30",
     RAG: "682bfd2b03f8250a8cb2c1d19920bfe15a59ab125af057e8b30239d69c7eaa1f",
 }
 # The five logs that Agentic RAG reads.
@@ -489,6 +490,12 @@ def test_without_its_guide_a_notebook_is_the_recorded_file(key: str):
     assert found == HASHES[key], "a cell that is not part of the guide has changed"
 
 
+@pytest.mark.parametrize("key", FILES)
+def test_the_guide_is_text(key: str):
+    """The recorded hash leaves the cells of the guide out, so code in one of them could change what a notebook does."""
+    assert {cell["cell_type"] for cell in cells(key) if cell["id"].startswith("guide-")} == {"markdown"}
+
+
 def test_sections_1_to_23_are_the_same_in_both_large_notebooks():
     """The outputs too, apart from the ids that the notebooks draw at random."""
     def sections_1_to_23(key: str) -> list:
@@ -537,8 +544,8 @@ DIFFERENCES = {
 def definitions(source: str) -> list:
     """(name, code) of each class, function and constant at the top level. Any other statement is its own name.
 
-    Imports and docstrings are left out. The code is written back from the syntax tree, so comments, spacing and line
-    breaks do not count.
+    Imports and the docstring of the module or the cell are left out; those of classes and functions are compared. The
+    code is written back from the syntax tree, so comments, spacing and line breaks do not count.
     """
     found = []
     for node in ast.parse(source).body:

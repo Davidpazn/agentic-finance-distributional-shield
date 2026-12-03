@@ -1,5 +1,5 @@
 # Packages the reference library, agentic_spine, so readers can use the shield in their own code:
-#   pip install "git+https://github.com/Davidpazn/agentic-finance-distributional-shield@v1.0.1"
+#   pip install "git+https://github.com/Davidpazn/agentic-finance-distributional-shield@v1.0.2"
 # The chapters, notebooks, experiments and harness are run from a clone of the repository instead.
 [build-system]
 requires = ["setuptools>=77"]
@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentic-spine"
-version = "1.0.1"
+version = "1.0.2"
 description = "Typed contracts and a distributional risk shield for AI agents in finance: the reference library of the book Agentic Finance."
 readme = "README.md"
 requires-python = ">=3.9"
