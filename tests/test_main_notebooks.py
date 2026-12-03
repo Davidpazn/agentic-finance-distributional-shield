@@ -490,6 +490,12 @@ def test_without_its_guide_a_notebook_is_the_recorded_file(key: str):
     assert found == HASHES[key], "a cell that is not part of the guide has changed"
 
 
+@pytest.mark.parametrize("key", FILES)
+def test_the_guide_is_text(key: str):
+    """The recorded hash leaves the cells of the guide out, so code in one of them could change what a notebook does."""
+    assert {cell["cell_type"] for cell in cells(key) if cell["id"].startswith("guide-")} == {"markdown"}
+
+
 def test_sections_1_to_23_are_the_same_in_both_large_notebooks():
     """The outputs too, apart from the ids that the notebooks draw at random."""
     def sections_1_to_23(key: str) -> list:
@@ -538,8 +544,8 @@ DIFFERENCES = {
 def definitions(source: str) -> list:
     """(name, code) of each class, function and constant at the top level. Any other statement is its own name.
 
-    Imports and docstrings are left out. The code is written back from the syntax tree, so comments, spacing and line
-    breaks do not count.
+    Imports and the docstring of the module or the cell are left out; those of classes and functions are compared. The
+    code is written back from the syntax tree, so comments, spacing and line breaks do not count.
     """
     found = []
     for node in ast.parse(source).body:
