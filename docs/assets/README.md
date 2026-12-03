@@ -10,7 +10,7 @@
 
 The light and dark versions carry their own ground, so they read as cards on GitHub's white and `#0d1117` pages. The README chooses between them with `<picture>` and `prefers-color-scheme`.
 
-`cover-title.png` is cut from the book's cover, with the cover's own yellow around it and nothing added, and is the same on both pages. It is the book's cover artwork, shown to identify the book: the repository's MIT License covers the code and the other images, not this one.
+`cover-title.png` shows the title as it appears on the cover of *Agentic Finance*: cut from the cover, on the cover's own yellow, with nothing added or redrawn. It is one image for the light and the dark page. The cover design is reproduced to identify the book and remains the property of its rights holders: the repository's MIT License covers the code, the notebooks, the data and the other images, and does not extend to the cover design.
 
 ## The decision figure
 
