@@ -1,10 +1,12 @@
 """ex08: AAT fields, tamper and splice evidence, the outside anchor, timestamps, the erasure gate (assessment,
-retention basis, holds, approvals), erasure and its completion, governance checks, incidents, export, and replay
-from the ledger alone."""
+retention basis, holds, approvals), erasure and its completion, governance checks, incidents, behaviour under
+failure, export, replay from the ledger alone, and the notebook's section 08."""
 from __future__ import annotations
 
 import copy
+import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Optional
 
 import pytest
@@ -543,10 +545,8 @@ def test_an_authorised_erasure_is_a_tombstone_then_a_verified_completion(ledger:
     assert all(ref.endswith(target.input_hash[:16]) for ref in target.model_call_refs + target.tool_call_refs)
 
 
-def test_a_deletion_that_fails_part_way_is_finished_once_on_recovery(ledger: Ledger,
-                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
-    target = ledger.records[0]
-    past_retention(ledger, target)
+def fail_the_second_deletion(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The store deletes the first payload and fails on the second."""
     forget, calls = Ledger.forget, []
 
     def crash_on_second(self: Ledger, digest: str) -> None:
@@ -556,6 +556,14 @@ def test_a_deletion_that_fails_part_way_is_finished_once_on_recovery(ledger: Led
         forget(self, digest)
 
     monkeypatch.setattr(Ledger, "forget", crash_on_second)
+
+
+def test_a_deletion_that_fails_part_way_is_finished_once_on_recovery(ledger: Ledger,
+                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    target = ledger.records[0]
+    past_retention(ledger, target)
+    forget = Ledger.forget
+    fail_the_second_deletion(monkeypatch)
     with pytest.raises(OSError):
         ledger.erase(*case_of(ledger, target))
     assert ledger.records[-1].decision == "tombstone" and ledger.verify()[0]  # authorised, not completed
@@ -836,6 +844,79 @@ def build_ledger_like(ledger: Ledger) -> Ledger:
     return fresh
 
 
+# --- under failure: what the example shows, and the limits it states ------------------------------------------
+
+
+def test_an_anchor_that_fails_to_publish_stops_every_write_until_republished(
+        ledger: Ledger, monkeypatch: pytest.MonkeyPatch) -> None:
+    target = ledger.records[0]
+    past_retention(ledger, target)
+    monkeypatch.setattr(AnchorStore, "publish", lambda self, records: (_ for _ in ()).throw(OSError("unavailable")))
+    with pytest.raises(OSError):
+        ledger.erase(*case_of(ledger, target))
+    monkeypatch.undo()
+    assert ledger.records[-1].decision == "tombstone" and target.input_hash in ledger.payloads  # nothing deleted
+    records, payloads = list(ledger.records), len(ledger.payloads)
+    for write in (ledger.complete_erasures, lambda: ledger.place_hold(records[1].record_id, COUNSEL, "hold-0001")):
+        with pytest.raises(IntegrityError, match=r"9 records, anchor 8"):
+            write()
+    assert written_nothing(ledger, records, payloads) and len(ledger.incidents) == 2
+    ledger.publish_anchor()  # the producer publishes again once the store is back
+    assert [r.decision for r in ledger.complete_erasures()] == ["erasure_completed"]
+    assert target.input_hash not in ledger.payloads and ledger.verify()[0] and verify_governance(ledger) == []
+
+
+def test_a_second_writer_on_the_same_anchor_store_is_refused(ledger: Ledger) -> None:
+    other = copy.deepcopy(ledger)  # one writer at a time: a copy that shares the store falls behind it
+    other.anchors = ledger.anchors
+    past_retention(ledger, ledger.records[0])
+    past_retention(other, other.records[1])
+    assert ledger.erase(*case_of(ledger, ledger.records[0]))[0] == "allow"
+    records, payloads = list(other.records), len(other.payloads)
+    with pytest.raises(IntegrityError, match=r"8 records, anchor 10"):
+        other.erase(*case_of(other, other.records[1]))
+    with pytest.raises(IntegrityError, match="no longer holds the last published anchor"):
+        other.publish_anchor()
+    assert written_nothing(other, records, payloads) and ledger.anchors.latest() == ledger.head()
+
+
+def test_a_hold_stops_what_is_left_to_delete_and_restores_nothing(
+        ledger: Ledger, monkeypatch: pytest.MonkeyPatch) -> None:
+    target, later = ledger.records[0], ledger.records[1]
+    past_retention(ledger, later)
+    fail_the_second_deletion(monkeypatch)
+    with pytest.raises(OSError):
+        ledger.erase(*case_of(ledger, target))
+    monkeypatch.undo()
+    ledger.place_hold(target.record_id, COUNSEL, "hold-0001")  # arrives part-way through the deletion
+    assert ledger.complete_erasures() == []
+    assert target.input_hash not in ledger.payloads and target.output_hash in ledger.payloads
+    ledger.release_hold(target.record_id, COUNSEL, "hold-0001")
+    assert target.output_hash not in ledger.payloads
+    assert ledger.erase(*case_of(ledger, later))[0] == "allow"
+    ledger.place_hold(later.record_id, COUNSEL, "hold-0002")  # after the completion: recorded, and holds nothing
+    assert later.input_hash not in ledger.payloads and verify_governance(ledger) == []
+
+
+def test_the_governance_check_judges_the_past_by_the_roles_in_force_now(
+        ledger: Ledger, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A stated limit: roles and the retention policy have no history on the chain."""
+    past_retention(ledger, ledger.records[0])
+    ledger.erase(*case_of(ledger, ledger.records[0]))
+    assert verify_governance(ledger) == []
+    monkeypatch.setattr(ex08, "APPROVERS", APPROVERS - {"compliance-officer-01"})  # an approver leaves the role
+    assert verify_governance(ledger)[0] == "record 8: needs two distinct entitled approvers"
+
+
+def test_the_export_alone_shows_integrity_not_governance(ledger: Ledger) -> None:
+    past_retention(ledger, ledger.records[0])
+    ledger.erase(*case_of(ledger, ledger.records[0]))
+    exported = Ledger(policy=ledger.policy, anchors=ledger.anchors)
+    exported.records = [AATRecord.model_validate_json(line) for line in export_jsonl(ledger.records).splitlines()]
+    assert exported.verify() == (True, None, "10 records verified") and exported.payloads == {}
+    assert verify_governance(exported)[0] == "record 8: its evidence is missing or altered"
+
+
 def test_equal_timestamps_are_in_order(ledger: Ledger) -> None:
     newest = datetime.strptime(ledger.records[-1].recorded_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
     assert ledger.integrity_problem(newest) is None
@@ -993,3 +1074,25 @@ def test_jsonl_export_round_trips_and_verifies(ledger: Ledger) -> None:
 
 def test_ledger_is_deterministic(result: SpineResult, ledger: Ledger) -> None:
     assert export_jsonl(build_ledger(result).records) == export_jsonl(ledger.records)
+
+
+# --- the notebook's section 08 ----------------------------------------------------------------------------------
+
+FOLDER = Path(__file__).resolve().parents[1]
+
+
+def test_the_notebooks_section_08_shows_the_erasure_gate_and_the_readmes_output() -> None:
+    """The notebook is generated outside the repository; a rebuild from an older spec would bring back a section 08
+    without the gate and its stated assumptions, and the other notebook checks would still pass."""
+    cells = json.loads((FOLDER / "ch13_model_risk_sr26.ipynb").read_text(encoding="utf-8"))["cells"]
+    at = next(i for i, cell in enumerate(cells) if "".join(cell["source"]).startswith("### 08 · "))
+    guide, run = "".join(cells[at]["source"]), cells[at + 1]
+    assert "".join(run["source"]).endswith("ex08.main()")
+    for words in ("Who may erase is this companion's extension", "a simulated store outside the ledger",
+                  "(an illustrative assumption)", "Identities are assumed authenticated", "# in erasure_rules()",
+                  'return "needs two distinct entitled approvers"'):
+        assert words in guide, words
+    printed = "".join("".join(output.get("text", [])) for output in run["outputs"]).splitlines()
+    readme = (FOLDER / "README.md").read_text(encoding="utf-8")
+    expected = readme.split("\n# ex08_aat_ledger\n", 1)[1].split("\n```", 1)[0].splitlines()
+    assert len(expected) == 27 and [line for line in expected if line not in printed] == []

@@ -85,8 +85,9 @@ REFERENCE = r"^[a-z]{2,12}-[0-9]{4,12}$"  # a register number: a prefix and digi
 HEX64 = r"^[0-9a-f]{64}$"
 GATE_ID = "erasure-gate"  # the identity that records erasure decisions, so none is attributed to the agent
 HOLD_REGISTER_ID = "legal-hold-register"
-# The example's assumption, not the text's and not a rule of GDPR: the control file's period rests on a legal
-# obligation to keep these records (Art. 17(3)(b)). A period with no legal basis is internal policy and refuses nothing.
+# The example's illustrative assumption, not the text's and not a rule of GDPR: the control file's period rests on a
+# legal obligation to keep these records (Art. 17(3)(b)), one of the five exceptions of Art. 17(3); a policy may name
+# any of them. A period with no legal basis is internal policy and refuses nothing.
 ASSUMED_BASIS = {"policy_id": "aat-records", "version": "1", "legal_basis": "17(3)(b)",
                  "basis_ref": "assumed-record-keeping-obligation"}
 
@@ -242,8 +243,9 @@ class IntegrityError(RuntimeError):
 
 
 class AnchorStore:
-    """Stands in for a store outside the producer's control (an extension). It keeps every anchor published to it
-    and accepts a new one only if the chain still holds the last one at its place, so an anchor never moves back."""
+    """Simulates, in the same process, a store outside the producer's control (an extension). It keeps every anchor
+    published to it and accepts a new one only if the chain still holds the last one at its place, so an anchor never
+    moves back."""
 
     def __init__(self) -> None:
         self._anchors: list[tuple[int, str]] = []
@@ -287,7 +289,8 @@ def holds_in(records: list[AATRecord]) -> frozenset[str]:
 
 class Ledger:
     """Append-only record chain, an erasable store of salted payloads, the retention policy it was built with, the
-    outside store it publishes anchors to, and a log of integrity incidents kept off the chain."""
+    outside store it publishes anchors to, and a log of integrity incidents kept off the chain. An educational
+    reference: in memory, with one writer at a time and no locking or persistence."""
 
     def __init__(self, *, policy: RetentionPolicy, anchors: AnchorStore, key: bytes = DEMO_SIGNING_KEY,
                  salt_seed: int = SALT_SEED, clock: Optional[Callable[[], datetime]] = None) -> None:
