@@ -3,7 +3,7 @@ message: "If you use this code, please cite the book it accompanies."
 type: software
 title: "Agentic Finance: companion code"
 abstract: "Typed contracts, a distributional risk shield, runnable examples for every chapter, notebooks and an agent harness for the book Agentic Finance: the language model proposes, a versioned deterministic layer decides."
-version: 1.0.2
+version: 1.0.3
 license: MIT
 repository-code: "https://github.com/Davidpazn/agentic-finance-distributional-shield"
 authors:

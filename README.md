@@ -92,7 +92,7 @@ To work through the notebooks, start `.venv/bin/jupyter lab chapters/`.
 The library needs numpy and Pydantic and nothing else. Install it from a release:
 
 ```bash
-pip install "git+https://github.com/Davidpazn/agentic-finance-distributional-shield@v1.0.2"
+pip install "git+https://github.com/Davidpazn/agentic-finance-distributional-shield@v1.0.3"
 ```
 
 ```python
