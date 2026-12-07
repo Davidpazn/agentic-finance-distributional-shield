@@ -1,36 +1,58 @@
-"""ex08: AAT fields, tamper and splice evidence, anchored truncation, timestamps, the erasure gate, real erasure,
-export, and replay from the ledger."""
+"""ex08: AAT fields, tamper and splice evidence, the outside anchor, timestamps, the erasure gate (assessment,
+retention basis, holds, approvals), erasure and its completion, governance checks, incidents, export, and replay
+from the ledger alone."""
 from __future__ import annotations
 
+import copy
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 import pytest
 from pydantic import ValidationError
 
 from agentic_spine import core_policy, make_base_portfolio
+from chapters.ch13_model_risk_sr26 import ex08_aat_ledger as ex08
 from chapters.ch13_model_risk_sr26._canonical import sha256_hex
 from chapters.ch13_model_risk_sr26.ex05_three_file_governance import companion_package
 from chapters.ch13_model_risk_sr26.ex08_aat_ledger import (
+    APPROVERS,
+    ASSESSORS,
+    ASSUMED_BASIS,
+    DEMO_SIGNING_KEY,
     DEMO_START,
     GENESIS,
+    HOLD_OFFICERS,
+    REQUESTERS,
     AATRecord,
+    AnchorStore,
     Approval,
+    Assessment,
     DemoClock,
     ErasureRequest,
+    IntegrityError,
     Ledger,
+    RetentionPolicy,
     approve,
     authorize_erasure,
     build_ledger,
+    case_digest,
     export_jsonl,
+    forge_tombstone,
+    holds_in,
+    ref,
     replay_from_ledger,
     retention_ends,
+    sign,
     verify_chain,
+    verify_governance,
     verify_payloads,
 )
 from experiments.execution_spine import SpineResult, build_packet, replay_b3, run_experiment
 
 RETENTION = companion_package().agent_control_file.audit.retention_period
 TWO = ("privacy-officer-02", "compliance-officer-01")
+COUNSEL = "legal-counsel-01"
+UTC = timezone.utc
 
 
 @pytest.fixture(scope="module")
@@ -43,9 +65,27 @@ def ledger(result: SpineResult) -> Ledger:
     return build_ledger(result)
 
 
-def request_for(record: AATRecord, requested_by: str = "privacy-officer-01") -> ErasureRequest:
-    return ErasureRequest(record_id=record.record_id, row_hash=record.row_hash, ground="17(1)(a)",
+def request_for(record: AATRecord, requested_by: str = "privacy-officer-01", ground: str = "17(1)(a)") -> ErasureRequest:
+    return ErasureRequest(record_id=record.record_id, row_hash=record.row_hash, ground=ground,  # type: ignore[arg-type]
                           request_ref="dsr-0001", requested_by=requested_by)
+
+
+def assess(request: ErasureRequest, exception: Optional[str] = None, ground_applies: bool = True,
+           assessor: str = COUNSEL, ref: str = "assessment-0001") -> Assessment:
+    return Assessment(request_hash=request.digest(), assessor=assessor, ground_applies=ground_applies,
+                      exception=exception, assessment_ref=ref)  # type: ignore[arg-type]
+
+
+def approvals(ledger: Ledger, request: ErasureRequest, assessment: Assessment, *who: str) -> list[Approval]:
+    return approve(case_digest(request, assessment, ledger.policy), *who)
+
+
+def case_of(ledger: Ledger, record: AATRecord, *who: str,
+            requested_by: str = "privacy-officer-01") -> tuple[ErasureRequest, Assessment, list[Approval]]:
+    """A complete request for this record: the request, an entitled assessment, and approvals by `who` (default TWO)."""
+    request = request_for(record, requested_by)
+    assessment = assess(request)
+    return request, assessment, approvals(ledger, request, assessment, *(who or TWO))
 
 
 def past_retention(ledger: Ledger, record: AATRecord) -> None:
@@ -54,18 +94,34 @@ def past_retention(ledger: Ledger, record: AATRecord) -> None:
     clock.move_to(retention_ends(record.recorded_at, RETENTION) + timedelta(days=1))
 
 
-def refused_without_erasing(ledger: Ledger, request: ErasureRequest, approvals: list[Approval]) -> str:
+def refused_without_erasing(ledger: Ledger, request: ErasureRequest, assessment: Optional[Assessment],
+                            given: list[Approval]) -> str:
     """Erase, expect a chained refusal, and check that nothing was deleted; return the reason."""
     target, before = ledger.find(request.record_id), len(ledger.records)
     assert target is not None
-    status, reason, record = ledger.erase(request, approvals)
+    status, reason, record = ledger.erase(request, assessment, given)
     assert status == "reject" and record.decision == "erasure_refused" and record.tombstone_for is None
-    assert (record.agent_id, record.policy_version) == ("erasure-gate", "retention 7y")
-    assert len(ledger.records) == before + 1
+    assert (record.agent_id, record.policy_version) == ("erasure-gate", "aat-records@1")
+    assert len(ledger.records) == before + 1 and ledger.anchors.latest() == ledger.head()
     assert record.context_refs == [f"record:{target.record_id}", f"requested-by:{request.requested_by}"]
     assert target.input_hash in ledger.payloads and target.output_hash in ledger.payloads
-    assert verify_chain(ledger.records, ledger.head())[0]
+    assert ledger.verify()[0]
     return reason
+
+
+def written_nothing(ledger: Ledger, records: list[AATRecord], payloads: int) -> bool:
+    return ledger.records == records and len(ledger.payloads) == payloads
+
+
+def signed(ledger: Ledger, **changes: object) -> AATRecord:
+    """A record the producer's key signs directly, past `append` and its checks."""
+    body = {**ledger.records[-1].model_dump(exclude={"row_hash", "signature"}), "seq": len(ledger.records),
+            "prev_hash": ledger.records[-1].row_hash, **changes}
+    row_hash = sha256_hex(body)
+    return AATRecord(**body, row_hash=row_hash, signature=sign(DEMO_SIGNING_KEY, row_hash))
+
+
+# --- the chain the text describes -----------------------------------------------------------------------------
 
 
 def test_records_carry_the_fields_the_text_names(ledger: Ledger) -> None:
@@ -85,13 +141,14 @@ def test_envelope_is_ascii_so_spine_json_is_rfc8785(ledger: Ledger) -> None:
         AATRecord(**{**data, "context_refs": ["state:é"]})
 
 
-def test_chain_verifies_from_a_genesis_of_64_zeros_against_its_anchor(ledger: Ledger) -> None:
+def test_chain_verifies_from_a_genesis_of_64_zeros_against_its_outside_anchor(ledger: Ledger) -> None:
     assert ledger.records[0].prev_hash == GENESIS
-    assert verify_chain(ledger.records, ledger.head()) == (True, None, "8 records verified")
+    assert ledger.anchors.latest() == ledger.head()
+    assert ledger.verify() == verify_chain(ledger.records, ledger.anchors.latest()) == (True, None, "8 records verified")
 
 
 def test_tampering_is_caught_at_its_index(ledger: Ledger) -> None:
-    records, anchor = ledger.records, ledger.head()
+    records, anchor = ledger.records, ledger.anchors.latest()
     flipped = records[5].model_copy(update={"decision": "allow"})
     assert verify_chain(records[:5] + [flipped] + records[6:], anchor) == (
         False, 5, "row_hash does not match the record")
@@ -103,11 +160,11 @@ def test_tampering_is_caught_at_its_index(ledger: Ledger) -> None:
 def test_a_validly_signed_record_from_another_ledger_breaks_the_link(result: SpineResult, ledger: Ledger) -> None:
     other = build_ledger(result, salt_seed=99)
     spliced = ledger.records[:5] + [other.records[5]] + ledger.records[6:]
-    assert verify_chain(spliced, ledger.head()) == (False, 5, "prev_hash does not link")
+    assert verify_chain(spliced, ledger.anchors.latest()) == (False, 5, "prev_hash does not link")
 
 
 def test_truncation_empty_and_substitution_are_caught_only_by_the_anchor(result: SpineResult, ledger: Ledger) -> None:
-    anchor = ledger.head()
+    anchor = ledger.anchors.latest()
     for keep in (7, 4, 1):
         assert verify_chain(ledger.records[:keep], anchor)[2].startswith("head does not match the anchor")
     assert verify_chain([], anchor) == (False, 0, "empty ledger")
@@ -123,7 +180,7 @@ def test_wrong_key_or_malformed_record_fails_closed(ledger: Ledger) -> None:
 
 
 def test_every_record_hashes_its_timestamp(ledger: Ledger) -> None:
-    records, anchor = ledger.records, ledger.head()
+    records, anchor = ledger.records, ledger.anchors.latest()
     assert [r.recorded_at for r in records[:2]] == ["2026-06-02T09:00:00Z", "2026-06-02T09:01:00Z"]
     assert all(a.recorded_at < b.recorded_at for a, b in zip(records, records[1:]))
     for at in range(len(records)):  # moving any record's time back, retention with it, breaks the chain there
@@ -137,110 +194,250 @@ def test_every_record_hashes_its_timestamp(ledger: Ledger) -> None:
 
 
 def test_a_signed_record_dated_before_its_predecessor_fails(ledger: Ledger) -> None:
-    last = ledger.records[-1]
-    fields = last.model_dump(exclude={"seq", "record_id", "recorded_at", "prev_hash", "row_hash", "signature"})
-    ledger.append(at=DEMO_START - timedelta(days=1), **fields)  # the producer's own key, an earlier clock
-    assert verify_chain(ledger.records, ledger.head()) == (False, 8, "timestamp earlier than the record before")
+    early = signed(ledger, recorded_at="2026-06-01T09:00:00Z")  # the producer's key, past append's own check
+    assert verify_chain(ledger.records + [early], (9, early.row_hash)) == (
+        False, 8, "timestamp earlier than the record before")
 
 
 def test_retention_ends_on_the_calendar() -> None:
     assert RETENTION == "7y"
-    assert retention_ends("2026-06-02T09:00:00Z", "7y") == datetime(2033, 6, 2, 9, 0, tzinfo=timezone.utc)
-    assert retention_ends("2026-08-31T09:00:00Z", "6m") == datetime(2027, 2, 28, 9, 0, tzinfo=timezone.utc)
-    assert retention_ends("2028-02-29T09:00:00Z", "1y") == datetime(2029, 2, 28, 9, 0, tzinfo=timezone.utc)
-    assert retention_ends("2026-05-31T09:00:00Z", "7y") == datetime(2033, 5, 31, 9, 0, tzinfo=timezone.utc)
-    assert retention_ends("2026-01-31T09:00:00Z", "1m") == datetime(2026, 2, 28, 9, 0, tzinfo=timezone.utc)
-    assert retention_ends("2026-03-31T09:00:00Z", "6m") == datetime(2026, 9, 30, 9, 0, tzinfo=timezone.utc)
-    assert retention_ends("2026-07-31T09:00:00Z", "18m") == datetime(2028, 1, 31, 9, 0, tzinfo=timezone.utc)
+    assert retention_ends("2026-06-02T09:00:00Z", "7y") == datetime(2033, 6, 2, 9, 0, tzinfo=UTC)
+    assert retention_ends("2026-08-31T09:00:00Z", "6m") == datetime(2027, 2, 28, 9, 0, tzinfo=UTC)
+    assert retention_ends("2028-02-29T09:00:00Z", "1y") == datetime(2029, 2, 28, 9, 0, tzinfo=UTC)
+    assert retention_ends("2026-05-31T09:00:00Z", "7y") == datetime(2033, 5, 31, 9, 0, tzinfo=UTC)
+    assert retention_ends("2026-01-31T09:00:00Z", "1m") == datetime(2026, 2, 28, 9, 0, tzinfo=UTC)
+    assert retention_ends("2026-03-31T09:00:00Z", "6m") == datetime(2026, 9, 30, 9, 0, tzinfo=UTC)
+    assert retention_ends("2026-07-31T09:00:00Z", "18m") == datetime(2028, 1, 31, 9, 0, tzinfo=UTC)
     for period in ("7 years", "0y", "7d", "-1y", "", "७y"):
         with pytest.raises(ValueError):
             retention_ends("2026-06-02T09:00:00Z", period)
+
+
+# --- the outside anchor and the clock: integrity before any decision --------------------------------------------
+
+
+def test_the_gate_reads_the_outside_anchor_not_the_ledgers_own_head(result: SpineResult, ledger: Ledger) -> None:
+    records, payloads = list(ledger.records), len(ledger.payloads)
+    ledger.records.pop()  # truncated: internally consistent, short of the anchor
+    assert verify_chain(ledger.records, ledger.head())[0] and not ledger.verify()[0]
+    with pytest.raises(IntegrityError, match="7 records, anchor 8"):
+        ledger.erase(*case_of(ledger, records[0]))
+    with pytest.raises(IntegrityError):  # the store refuses to move the anchor back
+        ledger.publish_anchor()
+    ledger.records = build_ledger(result, salt_seed=99).records  # substituted: a valid chain of its own
+    with pytest.raises(IntegrityError, match="head does not match the anchor"):
+        ledger.erase(*case_of(ledger, ledger.records[0]))
+    with pytest.raises(IntegrityError):
+        ledger.publish_anchor()
+    assert len(ledger.payloads) == payloads and len(ledger.incidents) == 2
+
+
+def test_a_missing_unreadable_or_stale_anchor_stops_the_gate(result: SpineResult) -> None:
+    unanchored = build_ledger(result)
+    unanchored.anchors = AnchorStore()  # the rows were written, no anchor was ever published to this store
+    assert unanchored.verify() == (False, None, "no outside anchor (LookupError)")
+    unreadable = build_ledger(result)
+    unreadable.anchors = None  # type: ignore[assignment]
+    assert unreadable.verify() == (False, None, "no outside anchor (AttributeError)")
+    stale = build_ledger(result)
+    stale.append(**stale.records[-1].model_dump(include={"input_hash", "output_hash", "agent_id", "agent_version",
+                                                         "policy_version", "model_identifier", "decision",
+                                                         "human_reviewer", "tool_call_refs", "context_refs",
+                                                         "model_call_refs"}))
+    assert stale.verify()[2] == "head does not match the anchor (9 records, anchor 8)"
+    for ledger in (unanchored, unreadable, stale):
+        records, payloads = list(ledger.records), len(ledger.payloads)
+        past_retention(ledger, ledger.records[0])
+        with pytest.raises(IntegrityError):
+            ledger.erase(*case_of(ledger, ledger.records[0]))
+        assert written_nothing(ledger, records, payloads) and ledger.incidents[0].startswith("ledger does not verify")
+    stale.publish_anchor()  # once the producer publishes, the same request goes through
+    assert stale.erase(*case_of(stale, stale.records[0]))[0] == "allow"
+
+
+def test_append_refuses_a_time_before_the_newest_record(ledger: Ledger) -> None:
+    records = list(ledger.records)
+    with pytest.raises(ValueError, match="earlier than the newest record"):
+        ledger.append(at=DEMO_START - timedelta(days=1), **records[-1].model_dump(include={"input_hash"}))
+    assert ledger.records == records
+
+
+def test_a_clock_behind_the_ledger_writes_nothing_even_past_retention(ledger: Ledger) -> None:
+    ledger.clock.move_to(datetime(2040, 1, 1, tzinfo=UTC))  # type: ignore[attr-defined]
+    ledger.place_hold(ledger.records[1].record_id, COUNSEL, "hold-0001")  # the newest record is now dated 2040
+    request, assessment, given = case_of(ledger, ledger.records[0])
+    behind = datetime(2034, 1, 1, tzinfo=UTC)  # after record 0's retention ends, before the newest record
+    assert authorize_erasure(ledger, request, assessment, given, behind) == (
+        "reject", "the clock reads earlier than the newest record")
+    records, payloads = list(ledger.records), len(ledger.payloads)
+    ledger.clock = lambda: behind
+    with pytest.raises(IntegrityError):
+        ledger.erase(request, assessment, given)
+    assert written_nothing(ledger, records, payloads) and ledger.verify()[0]
+    assert ledger.incidents == ["the clock reads earlier than the newest record"]
+    ledger.clock = lambda: datetime(2040, 1, 1)  # a clock without a time zone
+    with pytest.raises(IntegrityError):
+        ledger.erase(request, assessment, given)
+    assert written_nothing(ledger, records, payloads) and ledger.incidents[-1] == "the clock has no time zone"
+
+
+def test_the_demo_clock_runs_forward_in_utc(result: SpineResult) -> None:
+    clock = DemoClock()
+    clock.move_to(datetime(2027, 1, 1, tzinfo=UTC))
     with pytest.raises(ValueError):
-        Ledger(retention_period="seven years")  # no ledger without a readable retention period
+        clock.move_to(datetime(2026, 1, 1, tzinfo=UTC))
+    madrid = DemoClock(start=datetime(2026, 6, 2, 11, 0, tzinfo=timezone(timedelta(hours=2))))
+    assert build_ledger(result, clock=madrid).records[0].recorded_at == "2026-06-02T09:00:00Z"
+    with pytest.raises(ValueError):
+        build_ledger(result, clock=DemoClock(start=datetime(2026, 6, 2, 9, 0)))  # a clock without a time zone
 
 
-def test_the_retention_period_is_the_ledgers_not_the_callers(ledger: Ledger) -> None:
-    assert ledger.retention_period == RETENTION
+# --- the retention policy and the legal assessment --------------------------------------------------------------
+
+
+def test_the_retention_policy_names_its_legal_basis(ledger: Ledger) -> None:
+    policy = ledger.policy
+    assert (policy.retention_period, policy.legal_basis, policy.basis_ref) == (
+        "7y", "17(3)(b)", "assumed-record-keeping-obligation")
     with pytest.raises(AttributeError):
-        ledger.retention_period = "6m"  # type: ignore[misc]
-    asked = request_for(ledger.records[0])
-    with pytest.raises(TypeError):
-        ledger.erase(asked, approve(asked, *TWO), "6m")  # type: ignore[call-arg]
-    ledger.clock.move_to(datetime(2027, 1, 1, tzinfo=timezone.utc))  # type: ignore[attr-defined]
-    assert refused_without_erasing(ledger, asked, approve(asked, *TWO)) == "inside retention until 2033-06-02"
+        ledger.policy = policy  # type: ignore[misc]
+    for bad in ({"retention_period": "seven years"}, {"basis_ref": None}, {"legal_basis": None},
+                {"legal_basis": "17(1)(a)"}, {"basis_ref": "Statute of Jane Doe"}):
+        with pytest.raises(ValidationError):
+            RetentionPolicy(**{**ASSUMED_BASIS, "retention_period": "7y", **bad})
+    with pytest.raises(ValidationError):  # the ledger validates the policy it is given again
+        Ledger(policy=policy.model_copy(update={"retention_period": "forever"}), anchors=AnchorStore())
 
 
-def test_an_agent_is_refused_as_requester_before_retention_is_read(ledger: Ledger) -> None:
+def test_a_retention_obligation_refuses_until_it_ends_at_the_minute_it_names(ledger: Ledger) -> None:
+    request, assessment, given = case_of(ledger, ledger.records[0])
+    reason = "retention obligation (17(3)(b)) until 2033-06-02"
+    assert refused_without_erasing(ledger, request, assessment, given) == reason
+    ledger.clock.move_to(datetime(2033, 6, 2, 8, 59, tzinfo=UTC))  # type: ignore[attr-defined]
+    assert refused_without_erasing(ledger, request, assessment, given) == reason
+    assert ledger.erase(request, assessment, given)[0] == "allow"  # the clock now reads 09:00, the end itself
+
+
+def test_an_internal_retention_policy_alone_does_not_refuse_a_valid_request(result: SpineResult) -> None:
+    internal = RetentionPolicy(policy_id="aat-records", version="2", retention_period="7y", legal_basis=None,
+                               basis_ref=None)
+    ledger = build_ledger(result)
+    ledger._policy = internal  # the same records, under a policy that names no legal obligation
+    request, assessment, given = case_of(ledger, ledger.records[0])
+    status, reason, tombstone = ledger.erase(request, assessment, given)
+    assert (status, tombstone.recorded_at[:4]) == ("allow", "2026")  # inside the seven years
+    assert ledger.payloads[tombstone.output_hash][1]["policy"] == internal.model_dump()
+
+
+@pytest.mark.parametrize("change", [
+    {"assessment": None},
+    {"ground_applies": False},
+    {"assessor": "privacy-officer-02"},
+    {"assessor": "agent-exec-01"},
+    {"other_request": True},
+])
+def test_no_erasure_without_an_entitled_assessment_that_the_ground_applies(ledger: Ledger, change: dict) -> None:
     target = ledger.records[0]
-    asked = request_for(target, requested_by=target.agent_id)
-    assert refused_without_erasing(ledger, asked, approve(asked, *TWO)) == "agent-exec-01 may not request an erasure"
+    past_retention(ledger, target)  # expiry alone does not authorise a request
+    request = request_for(target)
+    if "assessment" in change:
+        assessment = None
+    elif "other_request" in change:
+        assessment = assess(request_for(ledger.records[1]))
+    else:
+        assessment = assess(request, **change)
+    given = approve(case_digest(request, assessment or assess(request), ledger.policy), *TWO)
+    assert refused_without_erasing(ledger, request, assessment, given) == "no entitled assessment that 17(1)(a) applies"
 
 
-def test_retention_ends_at_the_minute_it_names(ledger: Ledger) -> None:
-    target = ledger.records[0]
-    asked = request_for(target)
-    ledger.clock.move_to(datetime(2033, 6, 2, 8, 59, tzinfo=timezone.utc))  # type: ignore[attr-defined]
-    assert refused_without_erasing(ledger, asked, approve(asked, *TWO)) == "inside retention until 2033-06-02"
-    assert ledger.erase(asked, approve(asked, *TWO))[0] == "allow"  # the clock now reads 09:00, the end itself
-
-
-def test_an_agent_or_unknown_identity_may_not_request(ledger: Ledger) -> None:
+@pytest.mark.parametrize("exception", ["17(3)(b)", "17(3)(e)"])
+def test_an_assessed_exception_refuses_even_after_retention(ledger: Ledger, exception: str) -> None:
     target = ledger.records[0]
     past_retention(ledger, target)
-    for requester in (target.agent_id, "privacy-officer-99", "compliance-officer-01"):
-        asked = request_for(target, requested_by=requester)
-        assert refused_without_erasing(ledger, asked, approve(asked, *TWO)) == f"{requester} may not request an erasure"
+    request = request_for(target)
+    assessment = assess(request, exception=exception)
+    given = approvals(ledger, request, assessment, *TWO)
+    assert refused_without_erasing(ledger, request, assessment, given) == f"assessed exception {exception} applies"
 
 
-def test_inside_retention_or_under_a_legal_hold_is_refused(ledger: Ledger) -> None:
+def test_roles_keep_assessment_apart_from_request_and_approval() -> None:
+    assert ASSESSORS == HOLD_OFFICERS == {COUNSEL}
+    assert not ASSESSORS & (REQUESTERS | APPROVERS)
+    assert not any(who.startswith("agent") for who in REQUESTERS | APPROVERS | ASSESSORS | HOLD_OFFICERS)
+
+
+# --- who asks, who approves, and what they approve -----------------------------------------------------------
+
+
+def test_an_agent_or_a_known_identity_without_the_role_may_not_request(ledger: Ledger) -> None:
     target = ledger.records[0]
-    asked = request_for(target)
-    assert refused_without_erasing(ledger, asked, approve(asked, *TWO)) == "inside retention until 2033-06-02"
-    ledger.clock.move_to(datetime(2033, 6, 2, 8, 59, tzinfo=timezone.utc))  # type: ignore[attr-defined]
-    assert refused_without_erasing(ledger, asked, approve(asked, *TWO)) == "inside retention until 2033-06-02"
-    ledger.legal_holds.add(target.record_id)
-    ledger.clock.move_to(datetime(2040, 1, 1, tzinfo=timezone.utc))  # type: ignore[attr-defined]
-    assert refused_without_erasing(ledger, asked, approve(asked, *TWO)) == "under legal hold"
+    for requester in (target.agent_id, "compliance-officer-01", COUNSEL, "erasure-gate"):
+        request, assessment, given = case_of(ledger, target, requested_by=requester)
+        assert refused_without_erasing(ledger, request, assessment, given) == f"{requester} may not request an erasure"
+
+
+@pytest.mark.parametrize("who", ["requester", "approver", "assessor"])
+def test_an_identity_the_ledger_does_not_know_is_an_incident_never_chained(ledger: Ledger, who: str) -> None:
+    target = ledger.records[0]
+    request, assessment, given = case_of(ledger, target)
+    if who == "requester":
+        request = request_for(target, requested_by="jane-doe")  # an opaque shape, a name inside
+        assessment = assess(request)
+        given = approvals(ledger, request, assessment, *TWO)
+    elif who == "approver":
+        given = approvals(ledger, request, assessment, "privacy-officer-02", "jane-doe")
+    else:
+        assessment = assess(request, assessor="jane-doe")
+    records, payloads = list(ledger.records), len(ledger.payloads)
+    with pytest.raises(PermissionError):
+        ledger.erase(request, assessment, given)
+    assert written_nothing(ledger, records, payloads)
+    assert ledger.incidents == ["erasure request naming an identity this ledger does not know"]
+    assert "jane" not in export_jsonl(ledger.records) + repr(ledger.payloads) + repr(ledger.incidents)
 
 
 @pytest.mark.parametrize("approvers, reason", [
     (("privacy-officer-01", "compliance-officer-01"), "the requester approved their own request"),
     (("compliance-officer-01", "compliance-officer-01"), "needs two distinct entitled approvers"),
     (("compliance-officer-01",), "needs two distinct entitled approvers"),
-    ((), "needs two distinct entitled approvers"),
     (("compliance-officer-01", "agent-exec-01"), "needs two distinct entitled approvers"),
+    (("compliance-officer-01", COUNSEL), "needs two distinct entitled approvers"),
     (("compliance-officer-01", "privacy-officer-02", "compliance-officer-01"), "needs two distinct entitled approvers"),
 ])
 def test_approvals_need_two_distinct_entitled_humans_other_than_the_requester(
         ledger: Ledger, approvers: tuple[str, ...], reason: str) -> None:
     target = ledger.records[0]
     past_retention(ledger, target)
-    asked = request_for(target)
-    assert refused_without_erasing(ledger, asked, approve(asked, *approvers)) == reason
+    assert refused_without_erasing(ledger, *case_of(ledger, target, *approvers)) == reason
+    request, assessment, _ = case_of(ledger, target)
+    assert refused_without_erasing(ledger, request, assessment, []) == "needs two distinct entitled approvers"
 
 
-def test_approvals_bind_to_the_request_they_approved(ledger: Ledger) -> None:
+def test_approvals_bind_to_the_request_its_assessment_and_the_policy(ledger: Ledger) -> None:
     target = ledger.records[0]
     past_retention(ledger, target)
-    asked = request_for(target)
-    for changed in ({"ground": "17(1)(d)"}, {"request_ref": "dsr-0002"}, {"requested_by": "privacy-officer-02"}):
-        other = asked.model_copy(update=changed)
-        assert refused_without_erasing(ledger, asked, approve(other, *TWO)) == "an approval names another request"
-    approved_elsewhere = request_for(ledger.records[1])
-    assert refused_without_erasing(ledger, asked, approve(approved_elsewhere, *TWO)) == (
-        "an approval names another request")
-    other = ErasureRequest(**{**asked.model_dump(), "ground": "17(1)(d)"})
-    for mixed in ([*approve(asked, TWO[0]), *approve(other, TWO[1])], [*approve(other, TWO[0]), *approve(asked, TWO[1])]):
-        assert refused_without_erasing(ledger, asked, mixed) == "an approval names another request"
+    request, assessment, _ = case_of(ledger, target)
+    changed_policy = RetentionPolicy(**{**ledger.policy.model_dump(), "version": "2"})
+    other_request = ErasureRequest(**{**request.model_dump(), "request_ref": "dsr-0002"})
+    for case in (case_digest(other_request, assessment, ledger.policy),
+                 case_digest(request, assess(request, ref="assessment-0002"), ledger.policy),
+                 case_digest(request, assessment, changed_policy),
+                 case_digest(*case_of(ledger, ledger.records[1])[:2], ledger.policy)):
+        assert refused_without_erasing(ledger, request, assessment, approve(case, *TWO)) == (
+            "an approval names another case")
+    good, bad = approvals(ledger, request, assessment, *TWO), approve(case_digest(other_request, assessment,
+                                                                                 ledger.policy), *TWO)
+    for mixed in ([good[0], bad[1]], [bad[0], good[1]]):
+        assert refused_without_erasing(ledger, request, assessment, mixed) == "an approval names another case"
 
 
 def test_approvals_are_read_once_whatever_their_container(ledger: Ledger) -> None:
     target = ledger.records[0]
     past_retention(ledger, target)
-    asked = request_for(target)
-    other = ErasureRequest(**{**asked.model_dump(), "ground": "17(1)(d)"})
-    assert refused_without_erasing(ledger, asked, iter(approve(other, *TWO))) == "an approval names another request"
-    status, _, tombstone = ledger.erase(asked, (a for a in approve(asked, *TWO)))
+    request, assessment, given = case_of(ledger, target)
+    other = approve(case_digest(request, assess(request, ref="assessment-0002"), ledger.policy), *TWO)
+    assert refused_without_erasing(ledger, request, assessment, iter(other)) == "an approval names another case"  # type: ignore[arg-type]
+    status, _, tombstone = ledger.erase(request, assessment, (a for a in given))
     assert status == "allow" and tombstone.human_reviewer == "privacy-officer-02,compliance-officer-01"
     assert len(ledger.payloads[tombstone.input_hash][1]["approvals"]) == 2
 
@@ -248,129 +445,152 @@ def test_approvals_are_read_once_whatever_their_container(ledger: Ledger) -> Non
 def test_the_request_must_name_an_erasable_record_by_its_row_hash(ledger: Ledger) -> None:
     target = ledger.records[0]
     past_retention(ledger, target)
-    wrong = request_for(target).model_copy(update={"row_hash": ledger.records[1].row_hash})
-    assert refused_without_erasing(ledger, wrong, approve(wrong, *TWO)) == (
+    request, assessment, _ = case_of(ledger, target)
+    wrong = ErasureRequest(**{**request.model_dump(), "row_hash": ledger.records[1].row_hash})
+    assert refused_without_erasing(ledger, wrong, assess(wrong), approvals(ledger, wrong, assess(wrong), *TWO)) == (
         "the request does not name an erasable record by its row hash")
     refusal = ledger.records[-1]
-    asked = request_for(refusal)
-    assert refused_without_erasing(ledger, asked, approve(asked, *TWO)) == (
+    assert refused_without_erasing(ledger, *case_of(ledger, refusal)) == (
         "the request does not name an erasable record by its row hash")
-    with pytest.raises(KeyError):
-        ledger.erase(request_for(target).model_copy(update={"record_id": "aat-000000000000"}), [])
-    assert len(ledger.records) == 10
 
 
-def test_request_contents_are_validated() -> None:
-    good = {"record_id": "aat-1", "row_hash": "a" * 64, "ground": "17(1)(a)", "request_ref": "dsr-0001",
-            "requested_by": "privacy-officer-01"}
-    assert ErasureRequest(**good).digest() == sha256_hex(good)
-    for bad in ({"ground": "17(3)(b)"}, {"row_hash": "A" * 64}, {"request_ref": "Jane Doe"}, {"requested_by": "Jane Doe"},
-                {"extra": "x"}):  # a name would reach the chain in plain text, in a record that is never erased
-        with pytest.raises(ValidationError):
-            ErasureRequest(**{**good, **bad})
-    with pytest.raises(ValidationError):
-        Approval(approver="compliance-officer-01", request_hash="not-a-hash")
+# --- legal holds as records ---------------------------------------------------------------------------------
 
 
-def test_the_gate_fails_closed(result: SpineResult, ledger: Ledger) -> None:
-    target = ledger.records[0]
-    asked = request_for(target)
-    late = datetime(2040, 1, 1, tzinfo=timezone.utc)
-    assert authorize_erasure(ledger, asked, approve(asked, *TWO), late)[0] == "allow"  # the control case
-    status, reason = authorize_erasure(ledger, asked, approve(asked, *TWO), datetime(2040, 1, 1))
-    assert status == "reject" and reason.startswith("TypeError")  # a time without a time zone
-    status, reason = authorize_erasure(ledger, asked, [None], late)  # type: ignore[list-item]
-    assert status == "reject" and reason.startswith("ValidationError")
-    forged = asked.model_copy(update={"ground": "17(3)(b) legal claims", "request_ref": "Jane Doe, 12 Main St"})
-    status, reason = authorize_erasure(ledger, forged, approve(forged, *TWO), late)
-    assert status == "reject" and reason.startswith("ValidationError")  # model_copy skipped validation; the gate does not
-    renamed = approve(asked, TWO[0])[0].model_copy(update={"approver": "Jane Doe"})
-    assert authorize_erasure(ledger, asked, [renamed, *approve(asked, TWO[1])], late)[1].startswith("ValidationError")
-    for request, approvals in ((asked, [None]), (forged, approve(forged, *TWO))):
-        with pytest.raises(ValidationError):  # erase validates first, so nothing is written
-            ledger.erase(request, approvals)  # type: ignore[arg-type]
-    assert len(ledger.records) == 8 and len(ledger.payloads) == 16 and target.input_hash in ledger.payloads
-    with pytest.raises(ValueError):
-        build_ledger(result, clock=DemoClock(start=datetime(2026, 6, 2, 9, 0)))  # a clock without a time zone
-    ledger.clock = lambda: datetime(2040, 1, 1)  # erase meets a clock without a time zone
-    with pytest.raises(ValueError):
-        ledger.erase(asked, approve(asked, *TWO))
-    assert len(ledger.records) == 8 and len(ledger.payloads) == 16
-
-
-def test_the_gate_verifies_the_chain_before_it_decides(ledger: Ledger) -> None:
-    target = ledger.records[0]
-    asked = request_for(target)
-    ledger.records[0] = target.model_copy(update={"recorded_at": "2019-06-01T09:00:00Z"})  # retention looks ended
-    status, reason, _ = ledger.erase(asked, approve(asked, *TWO))
-    assert (status, reason) == ("reject", "the ledger does not verify at record 0: row_hash does not match the record")
-    assert target.input_hash in ledger.payloads and target.output_hash in ledger.payloads
-
-
-def test_a_record_appended_with_an_earlier_time_is_not_erased(ledger: Ledger) -> None:
-    fields = ledger.records[0].model_dump(exclude={"seq", "record_id", "recorded_at", "prev_hash", "row_hash",
-                                                   "signature", "input_hash", "output_hash"})
-    late = ledger.append(at=datetime(2019, 1, 1, tzinfo=timezone.utc), input_hash=ledger.commit({"case": "x"}),
-                         output_hash=ledger.commit({"status": "allow"}), **fields)
-    asked = request_for(late)
-    status, reason, _ = ledger.erase(asked, approve(asked, *TWO))
-    assert (status, reason) == ("reject", "the ledger does not verify at record 8: timestamp earlier than the record before")
-    assert late.input_hash in ledger.payloads
-
-
-def test_the_demo_clock_runs_forward_in_utc(result: SpineResult) -> None:
-    clock = DemoClock()
-    clock.move_to(datetime(2027, 1, 1, tzinfo=timezone.utc))
-    with pytest.raises(ValueError):
-        clock.move_to(datetime(2026, 1, 1, tzinfo=timezone.utc))
-    madrid = DemoClock(start=datetime(2026, 6, 2, 11, 0, tzinfo=timezone(timedelta(hours=2))))
-    assert build_ledger(result, clock=madrid).records[0].recorded_at == "2026-06-02T09:00:00Z"
-
-
-def test_dual_approved_erasure_after_retention_removes_both_payloads(ledger: Ledger) -> None:
+def test_legal_holds_are_placed_and_released_as_records(ledger: Ledger) -> None:
     target = ledger.records[0]
     past_retention(ledger, target)
-    asked = request_for(target)
-    approvals = approve(asked, *TWO)
-    status, reason, tombstone = ledger.erase(asked, approvals)
+    placed = ledger.place_hold(target.record_id, COUNSEL, "hold-0001")
+    assert (placed.decision, placed.agent_id, placed.human_reviewer) == ("legal_hold_placed", "legal-hold-register",
+                                                                        COUNSEL)
+    assert placed.context_refs == [f"record:{target.record_id}", "hold:hold-0001"]
+    assert ledger.legal_holds == {target.record_id} == holds_in(ledger.records)
+    assert refused_without_erasing(ledger, *case_of(ledger, target)) == "under legal hold"
+    released = ledger.release_hold(target.record_id, COUNSEL, "hold-0001")
+    assert released.decision == "legal_hold_released" and ledger.legal_holds == frozenset()
+    assert holds_in(ledger.records[:released.seq]) == {target.record_id}  # the history stays on the chain
+    assert ledger.erase(*case_of(ledger, target))[0] == "allow"
+    assert verify_governance(ledger) == []
+    with pytest.raises(AttributeError):
+        ledger.legal_holds.add(target.record_id)  # type: ignore[attr-defined]
+
+
+def test_a_hold_change_needs_the_hold_role_and_a_record_it_can_cover(ledger: Ledger) -> None:
+    records, payloads = list(ledger.records), len(ledger.payloads)
+    for by, hold_ref in (("privacy-officer-01", "hold-0001"), ("agent-exec-01", "hold-0001"), (COUNSEL, "Jane Doe")):
+        with pytest.raises(PermissionError):
+            ledger.place_hold(records[0].record_id, by, hold_ref)
+    with pytest.raises(KeyError):
+        ledger.place_hold("aat-000000000000", COUNSEL, "hold-0001")
+    with pytest.raises(ValueError):
+        ledger.release_hold(records[0].record_id, COUNSEL, "hold-0001")  # not held
+    assert written_nothing(ledger, records, payloads) and len(ledger.incidents) == 3
+    assert not any("Jane" in incident for incident in ledger.incidents)
+    with pytest.raises(PermissionError):
+        ledger.place_hold(records[0].record_id, COUNSEL, "jane-doe")  # a reference is a register number
+    ledger.place_hold(records[0].record_id, COUNSEL, "hold-0001")
+    with pytest.raises(ValueError):
+        ledger.place_hold(records[0].record_id, COUNSEL, "hold-0001")  # that hold is already placed
+    with pytest.raises(KeyError):
+        ledger.place_hold(ledger.records[-1].record_id, COUNSEL, "hold-0003")  # a hold record is not data to hold
+
+
+def test_a_release_names_the_hold_it_releases(ledger: Ledger) -> None:
+    target = ledger.records[0]
+    past_retention(ledger, target)
+    ledger.place_hold(target.record_id, COUNSEL, "hold-0001")
+    ledger.place_hold(target.record_id, COUNSEL, "hold-0002")  # a second matter holds the same record
+    with pytest.raises(ValueError, match="no such hold"):
+        ledger.release_hold(target.record_id, COUNSEL, "hold-9999")
+    ledger.release_hold(target.record_id, COUNSEL, "hold-0001")
+    assert ledger.legal_holds == {target.record_id}
+    assert refused_without_erasing(ledger, *case_of(ledger, target)) == "under legal hold"
+    ledger.release_hold(target.record_id, COUNSEL, "hold-0002")
+    assert ledger.erase(*case_of(ledger, target))[0] == "allow" and verify_governance(ledger) == []
+    ledger.place_hold(ledger.records[1].record_id, COUNSEL, "hold-0003")
+    ledger.records.append(signed(ledger, decision="legal_hold_released", human_reviewer=COUNSEL,
+                                 recorded_at=ledger.records[-1].recorded_at,  # held, but not under this reference
+                                 context_refs=[f"record:{ledger.records[1].record_id}", "hold:hold-9999"]))
+    assert verify_governance(ledger) == [f"record {len(ledger.records) - 1}: a release of a hold that was not placed"]
+
+
+# --- erasure: tombstone, deletion, completion --------------------------------------------------------------
+
+
+def test_an_authorised_erasure_is_a_tombstone_then_a_verified_completion(ledger: Ledger) -> None:
+    target, kept = ledger.records[0], ledger.records[1]
+    past_retention(ledger, target)
+    request, assessment, given = case_of(ledger, target)
+    status, reason, tombstone = ledger.erase(request, assessment, given)
     assert (status, reason) == ("allow", "approved by privacy-officer-02, compliance-officer-01")
     assert target.input_hash not in ledger.payloads and target.output_hash not in ledger.payloads
+    assert kept.input_hash in ledger.payloads and kept.output_hash in ledger.payloads  # no shared payload goes with it
     assert (tombstone.decision, tombstone.tombstone_for, tombstone.seq) == ("tombstone", target.record_id, 8)
     assert tombstone.human_reviewer == "privacy-officer-02,compliance-officer-01"
     assert tombstone.recorded_at == "2033-06-03T09:00:00Z"
-    _, evidence = ledger.payloads[tombstone.input_hash]
-    assert evidence == {"erasure_request": asked.model_dump(), "approvals": [a.model_dump() for a in approvals]}
-    assert ledger.payloads[tombstone.output_hash][1] == {"status": status, "reason": reason, "retention_period": "7y"}
-    assert (tombstone.agent_id, tombstone.policy_version) == ("erasure-gate", "retention 7y")
-    assert tombstone.context_refs == [f"record:{target.record_id}", "requested-by:privacy-officer-01"]
-    assert verify_chain(ledger.records, ledger.head()) == (True, None, "9 records verified")
-    assert verify_payloads(ledger) == {"erased (tombstoned)": 2, "match": 16}
+    assert ledger.payloads[tombstone.input_hash][1] == {
+        "erasure_request": request.model_dump(), "assessment": assessment.model_dump(),
+        "approvals": [a.model_dump() for a in given]}
+    assert ledger.payloads[tombstone.output_hash][1] == {"status": status, "reason": reason,
+                                                         "policy": ledger.policy.model_dump()}
+    completion = ledger.records[-1]
+    assert (completion.seq, completion.decision, completion.agent_id) == (9, "erasure_completed", "erasure-gate")
+    assert completion.context_refs == [f"record:{target.record_id}", f"tombstone:{tombstone.record_id}"]
+    assert ledger.payloads[completion.input_hash][1]["deleted"] == [target.input_hash, target.output_hash]
+    assert ledger.verify() == (True, None, "10 records verified") and ledger.anchors.latest() == ledger.head()
+    assert verify_payloads(ledger) == {"erased": 2, "match": 18}
+    assert verify_governance(ledger) == [] and ledger.complete_erasures() == []
     assert all(ref.endswith(target.input_hash[:16]) for ref in target.model_call_refs + target.tool_call_refs)
 
 
-def test_erasing_twice_is_refused_and_chained(ledger: Ledger) -> None:
+def test_a_deletion_that_fails_part_way_is_finished_once_on_recovery(ledger: Ledger,
+                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
     target = ledger.records[0]
     past_retention(ledger, target)
-    asked = request_for(target)
-    assert ledger.erase(asked, approve(asked, *TWO))[0] == "allow"
-    status, reason, record = ledger.erase(asked, approve(asked, *TWO))
-    assert (status, reason, record.decision) == ("reject", "payloads already erased or never stored", "erasure_refused")
-    assert len(ledger.records) == 10 and verify_chain(ledger.records, ledger.head())[0]
+    forget, calls = Ledger.forget, []
+
+    def crash_on_second(self: Ledger, digest: str) -> None:
+        calls.append(digest)
+        if len(calls) == 2:
+            raise OSError("storage unavailable")
+        forget(self, digest)
+
+    monkeypatch.setattr(Ledger, "forget", crash_on_second)
+    with pytest.raises(OSError):
+        ledger.erase(*case_of(ledger, target))
+    assert ledger.records[-1].decision == "tombstone" and ledger.verify()[0]  # authorised, not completed
+    assert target.input_hash not in ledger.payloads and target.output_hash in ledger.payloads
+    assert verify_payloads(ledger) == {"erasure pending": 2, "match": 16}  # eight decisions and the tombstone
+    assert ledger.erase(*case_of(ledger, target))[1] == "an erasure of this record is already authorised"
+    monkeypatch.setattr(Ledger, "forget", forget)
+    completed = ledger.complete_erasures()
+    assert [r.decision for r in completed] == ["erasure_completed"] and ledger.complete_erasures() == []
+    assert verify_payloads(ledger)["erased"] == 2 and verify_governance(ledger) == []
+
+
+def test_no_completion_is_recorded_while_the_store_still_holds_the_payload(ledger: Ledger,
+                                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    target = ledger.records[0]
+    past_retention(ledger, target)
+    monkeypatch.setattr(Ledger, "forget", lambda self, digest: None)  # a store that acknowledges and keeps
+    with pytest.raises(IntegrityError, match="deletion not verified"):
+        ledger.erase(*case_of(ledger, target))
+    assert [r.decision for r in ledger.records[-1:]] == ["tombstone"]
+    assert ledger.incidents == ["deletion not verified for the tombstone at record 8"]
+
+
+def test_a_payload_held_again_after_its_erasure_is_an_incident(ledger: Ledger) -> None:
+    target = ledger.records[0]
+    saved = {d: ledger.payloads[d] for d in (target.input_hash, target.output_hash)}
+    past_retention(ledger, target)
+    ledger.erase(*case_of(ledger, target))
+    ledger.payloads.update(saved)  # restored from a backup
+    assert verify_payloads(ledger) == {"held after its erasure": 2, "match": 18}
 
 
 def test_payload_deleted_without_tombstone_is_missing(ledger: Ledger) -> None:
     del ledger.payloads[ledger.records[2].output_hash]
     assert verify_payloads(ledger) == {"match": 15, "missing": 1}
-
-
-def test_tombstone_without_deletion_is_pending(ledger: Ledger) -> None:
-    target = ledger.records[0]
-    saved = {d: ledger.payloads[d] for d in (target.input_hash, target.output_hash)}
-    past_retention(ledger, target)
-    asked = request_for(target)
-    ledger.erase(asked, approve(asked, *TWO))
-    ledger.payloads.update(saved)
-    assert verify_payloads(ledger) == {"erasure pending": 2, "match": 16}
 
 
 def test_altered_stored_payload_is_detected(ledger: Ledger) -> None:
@@ -380,33 +600,395 @@ def test_altered_stored_payload_is_detected(ledger: Ledger) -> None:
     assert verify_payloads(ledger) == {"match": 15, "altered": 1}
 
 
+def test_erasing_twice_is_refused_and_chained(ledger: Ledger) -> None:
+    target = ledger.records[0]
+    past_retention(ledger, target)
+    assert ledger.erase(*case_of(ledger, target))[0] == "allow"
+    status, reason, record = ledger.erase(*case_of(ledger, target))
+    assert (status, reason, record.decision) == ("reject", "an erasure of this record is already authorised",
+                                                 "erasure_refused")
+    assert len(ledger.records) == 11 and ledger.verify()[0]
+
+
+def test_payloads_gone_without_a_tombstone_are_not_erased_again(ledger: Ledger) -> None:
+    target = ledger.records[0]
+    past_retention(ledger, target)
+    ledger.forget(target.output_hash)  # lost outside the gate: missing, not erased
+    status, reason, record = ledger.erase(*case_of(ledger, target))
+    assert (status, reason, record.decision) == ("reject", "payloads already erased or never stored", "erasure_refused")
+    assert target.input_hash in ledger.payloads and verify_payloads(ledger)["missing"] == 1
+
+
+# --- a valid signature is not a valid decision ----------------------------------------------------------------
+
+
+def test_a_signed_tombstone_without_approval_fails_the_governance_check(ledger: Ledger) -> None:
+    forged = forge_tombstone(ledger, ledger.records[1])
+    assert ledger.verify()[0]  # the producer's key signs it and the anchor follows
+    assert verify_governance(ledger) == [f"record {forged.seq}: no entitled assessment that 17(1)(a) applies"]
+
+
+def test_the_governance_check_finds_what_the_rules_forbid(result: SpineResult) -> None:
+    def fresh() -> Ledger:
+        ledger = build_ledger(result)
+        past_retention(ledger, ledger.records[0])
+        return ledger
+
+    ledger = fresh()  # the evidence under a tombstone altered after the fact
+    ledger.erase(*case_of(ledger, ledger.records[0]))
+    tombstone = ledger.records[-2]
+    salt, evidence = ledger.payloads[tombstone.input_hash]
+    ledger.payloads[tombstone.input_hash] = (salt, {**evidence, "approvals": evidence["approvals"][:1]})
+    assert verify_governance(ledger) == [f"record {tombstone.seq}: its evidence is missing or altered",
+                                         f"record {tombstone.seq + 1}: a completion without its tombstone"]
+
+    ledger = fresh()  # a completion with no tombstone behind it, and a hold changed by someone without the role
+    for record in (signed(ledger, decision="erasure_completed", recorded_at="2033-06-03T09:00:00Z",
+                          context_refs=[f"record:{ledger.records[2].record_id}", "tombstone:aat-000000000000"]),):
+        ledger.records.append(record)
+    ledger.records.append(signed(ledger, decision="legal_hold_released", human_reviewer="privacy-officer-01",
+                                 recorded_at="2033-06-03T09:00:00Z"))
+    assert verify_governance(ledger) == ["record 8: a completion without its tombstone",
+                                         "record 9: a hold changed by an identity without the hold role"]
+
+    ledger = fresh()  # a valid tombstone written a second time for the same record
+    ledger.erase(*case_of(ledger, ledger.records[0]))
+    tombstone = ledger.records[-2]
+    copy_of = signed(ledger, **{k: v for k, v in tombstone.model_dump().items()
+                                if k not in {"seq", "prev_hash", "row_hash", "signature", "record_id"}},
+                     record_id="aat-0000000000aa")
+    ledger.records.append(copy_of)
+    assert verify_governance(ledger) == ["record 10: a second tombstone for its record"]
+
+
+def write_tombstone(ledger: Ledger, target: AATRecord, *, evidence: Optional[dict] = None,
+                    outcome: Optional[dict] = None, **fields: object) -> AATRecord:
+    """A tombstone written with the producer's key, past the gate; by default its evidence meets every rule."""
+    request, assessment, given = case_of(ledger, target)
+    body = {"erasure_request": request.model_dump(), "assessment": assessment.model_dump(),
+            "approvals": [a.model_dump() for a in given], **(evidence or {})}
+    decided = {"status": "allow", "reason": "approved", "policy": ledger.policy.model_dump(), **(outcome or {})}
+    record = ledger.append(**{
+        "input_hash": ledger.commit(body), "output_hash": ledger.commit(decided), "agent_id": "erasure-gate",
+        "agent_version": "1", "policy_version": "aat-records@1", "model_identifier": "none", "decision": "tombstone",
+        "human_reviewer": ",".join(TWO), "tool_call_refs": [], "context_refs": [f"record:{target.record_id}"],
+        "model_call_refs": [], "tombstone_for": target.record_id, **fields})
+    ledger.publish_anchor()
+    return record
+
+
+def test_a_tombstone_with_entitled_ids_passes_which_is_the_stated_assumption(ledger: Ledger) -> None:
+    past_retention(ledger, ledger.records[0])
+    write_tombstone(ledger, ledger.records[0])  # the key holder writes the evidence the gate would have
+    assert verify_governance(ledger) == []  # identities are taken as authenticated; signed approvals would catch it
+
+
+@pytest.mark.parametrize("case, finding", [
+    ("refused by the gate", "it is not the gate's record of an allowed erasure"),
+    ("written by the agent", "it is not the gate's record of an allowed erasure"),
+    ("decision payload removed", "its evidence is missing or altered"),
+    ("another row hash", "it does not name an erasable earlier record by its row hash"),
+    ("a refusal as target", "it does not name an erasable earlier record by its row hash"),
+    ("tombstone names another record", "it does not name an erasable earlier record by its row hash"),
+    ("another policy", "it names another retention policy"),
+    ("inside retention", "retention obligation (17(3)(b)) until 2033-06-02"),
+    ("held at the time", "under legal hold"),
+    ("evidence that does not parse", "its evidence does not parse (TypeError)"),
+])
+def test_the_governance_check_reads_each_rule_from_the_committed_evidence(
+        ledger: Ledger, case: str, finding: str) -> None:
+    target = ledger.records[0]
+    if case != "inside retention":
+        past_retention(ledger, target)
+    kwargs: dict = {}
+    if case == "refused by the gate":
+        kwargs = {"outcome": {"status": "reject"}}
+    elif case == "written by the agent":
+        kwargs = {"agent_id": target.agent_id}
+    elif case == "another row hash":
+        kwargs = {"evidence": {"erasure_request": {**request_for(target).model_dump(),
+                                                   "row_hash": ledger.records[1].row_hash}}}
+    elif case == "a refusal as target":
+        ledger.erase(request_for(target), None, [])  # a refusal, then a tombstone for that refusal
+        target = ledger.records[-1]
+    elif case == "tombstone names another record":
+        kwargs = {"tombstone_for": ledger.records[1].record_id}
+    elif case == "another policy":
+        kwargs = {"outcome": {"policy": {**ledger.policy.model_dump(), "version": "2"}}}
+    elif case == "held at the time":
+        ledger.place_hold(target.record_id, COUNSEL, "hold-0001")
+    elif case == "evidence that does not parse":
+        kwargs = {"evidence": {"approvals": None}}
+    tombstone = write_tombstone(ledger, target, **kwargs)
+    if case == "decision payload removed":
+        ledger.forget(tombstone.output_hash)
+    assert verify_governance(ledger) == [f"record {tombstone.seq}: {finding}"]
+
+
+def test_holds_count_as_they_stood_when_the_tombstone_was_written(ledger: Ledger) -> None:
+    target = ledger.records[0]
+    past_retention(ledger, target)
+    write_tombstone(ledger, target)
+    ledger.place_hold(target.record_id, COUNSEL, "hold-0001")  # held after the tombstone, not before
+    assert verify_governance(ledger) == []
+
+
+def test_completion_deletes_only_what_a_valid_tombstone_authorised(ledger: Ledger) -> None:
+    victim, target = ledger.records[1], ledger.records[0]
+    past_retention(ledger, target)
+    forged = forge_tombstone(ledger, victim)  # pending, and against the rules
+    status, _, tombstone = ledger.erase(*case_of(ledger, target))
+    assert status == "allow" and target.input_hash not in ledger.payloads
+    assert victim.input_hash in ledger.payloads and victim.output_hash in ledger.payloads
+    assert [ref for r in ledger.records if r.decision == "erasure_completed" for ref in r.context_refs] == [
+        f"record:{target.record_id}", f"tombstone:{tombstone.record_id}"]
+    assert ledger.incidents == [f"tombstone at record {forged.seq} breaks the rules; nothing deleted"]
+
+
+def test_completion_checks_the_anchor_before_it_deletes(ledger: Ledger) -> None:
+    target = ledger.records[0]
+    past_retention(ledger, target)
+    write_tombstone(ledger, target)
+    ledger.records.append(signed(ledger, recorded_at=ledger.records[-1].recorded_at))  # written, never anchored
+    with pytest.raises(IntegrityError):
+        ledger.complete_erasures()
+    assert target.input_hash in ledger.payloads and target.output_hash in ledger.payloads
+
+
+def test_a_hold_placed_after_the_tombstone_stops_the_deletion_until_released(
+        ledger: Ledger, monkeypatch: pytest.MonkeyPatch) -> None:
+    target = ledger.records[0]
+    past_retention(ledger, target)
+    monkeypatch.setattr(Ledger, "forget", lambda self, digest: (_ for _ in ()).throw(OSError("storage unavailable")))
+    with pytest.raises(OSError):
+        ledger.erase(*case_of(ledger, target))
+    monkeypatch.undo()
+    ledger.place_hold(target.record_id, COUNSEL, "hold-0001")
+    assert ledger.complete_erasures() == [] and target.input_hash in ledger.payloads  # waits, deletes nothing
+    released = ledger.release_hold(target.record_id, COUNSEL, "hold-0001")  # and the release finishes it
+    assert [r.decision for r in ledger.records[released.seq:]] == ["legal_hold_released", "erasure_completed"]
+    assert target.input_hash not in ledger.payloads and verify_governance(ledger) == []
+    assert ledger.complete_erasures() == [] and ledger.incidents == []
+
+
+def test_a_held_erasure_does_not_hold_up_the_next(ledger: Ledger, monkeypatch: pytest.MonkeyPatch) -> None:
+    first, second = ledger.records[0], ledger.records[1]
+    past_retention(ledger, second)
+    monkeypatch.setattr(Ledger, "forget", lambda self, digest: (_ for _ in ()).throw(OSError("storage unavailable")))
+    for target in (first, second):
+        with pytest.raises(OSError):
+            ledger.erase(*case_of(ledger, target))
+    monkeypatch.undo()
+    ledger.place_hold(first.record_id, COUNSEL, "hold-0001")
+    assert [ref(r, "record") for r in ledger.complete_erasures()] == [second.record_id]
+    assert first.input_hash in ledger.payloads and second.input_hash not in ledger.payloads
+
+
+def test_a_tombstone_that_breaks_the_rules_blocks_nothing(ledger: Ledger) -> None:
+    victim = ledger.records[1]
+    past_retention(ledger, victim)
+    forged = forge_tombstone(ledger, victim)
+    status, reason, _ = ledger.erase(*case_of(ledger, victim))  # the forged tombstone does not count as authorised
+    assert (status, reason) == ("allow", "approved by privacy-officer-02, compliance-officer-01")
+    assert victim.input_hash not in ledger.payloads
+    assert verify_governance(ledger) == [f"record {forged.seq}: no entitled assessment that 17(1)(a) applies"]
+    ledger.complete_erasures()
+    assert ledger.incidents == [f"tombstone at record {forged.seq} breaks the rules; nothing deleted"]  # logged once
+
+
+def test_a_tombstone_must_name_an_earlier_record(ledger: Ledger) -> None:
+    past_retention(ledger, ledger.records[0])
+    later = AATRecord(**{**ledger.records[0].model_dump(), "seq": len(ledger.records) + 1,
+                         "record_id": "aat-0000000000ff", "row_hash": "f" * 64})
+    tombstone = write_tombstone(ledger, later)  # names a record that comes after it, on a chain nobody verified
+    ledger.records.append(later)
+    assert verify_governance(ledger) == [
+        f"record {tombstone.seq}: it does not name an erasable earlier record by its row hash"]
+
+
+def test_the_governance_check_pairs_each_completion_with_its_tombstone(ledger: Ledger) -> None:
+    target, other = ledger.records[0], ledger.records[1]
+    past_retention(ledger, target)
+    ledger.erase(*case_of(ledger, target))
+    tombstone, completion = ledger.records[-2], ledger.records[-1]
+    fields = completion.model_dump(exclude={"seq", "prev_hash", "row_hash", "signature", "record_id"})
+    ledger.records.append(signed(ledger, **{**fields, "record_id": "aat-0000000000c1",
+                                            "context_refs": [f"record:{other.record_id}",
+                                                             f"tombstone:{tombstone.record_id}"]}))
+    ledger.records.append(signed(ledger, **{**fields, "record_id": "aat-0000000000c2"}))
+    assert verify_governance(ledger) == ["record 10: a completion without its tombstone",
+                                         "record 11: a second completion of its tombstone"]
+    held = build_ledger_like(ledger)
+    valid = write_tombstone(held, target)  # authorised, then held before any completion
+    held.place_hold(target.record_id, COUNSEL, "hold-0001")
+    held.records.append(signed(held, **{**fields, "record_id": "aat-0000000000c3", "recorded_at":
+                                        held.records[-1].recorded_at,
+                                        "context_refs": [f"record:{target.record_id}",
+                                                         f"tombstone:{valid.record_id}"]}))
+    assert verify_governance(held) == [f"record {len(held.records) - 1}: a completion while its record was held"]
+
+
+def build_ledger_like(ledger: Ledger) -> Ledger:
+    """A fresh ledger of the same decisions, past record 0's retention."""
+    fresh = build_ledger(run_experiment())
+    past_retention(fresh, fresh.records[0])
+    assert fresh.records[0].record_id == ledger.records[0].record_id
+    return fresh
+
+
+def test_equal_timestamps_are_in_order(ledger: Ledger) -> None:
+    newest = datetime.strptime(ledger.records[-1].recorded_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    assert ledger.integrity_problem(newest) is None
+    ledger.append(at=newest, **ledger.records[-1].model_dump(include={"input_hash", "output_hash", "agent_id"}),
+                  agent_version="1", policy_version="p", model_identifier="none", decision="note",
+                  human_reviewer=None, tool_call_refs=[], context_refs=[], model_call_refs=[])
+    assert ledger.records[-1].recorded_at == ledger.records[-2].recorded_at
+
+
+def test_the_anchor_store_accepts_a_first_anchor_of_an_empty_ledger(ledger: Ledger) -> None:
+    store = AnchorStore()
+    assert store.publish([]) == (0, GENESIS)
+    assert store.publish(ledger.records) == ledger.head()
+
+
+def test_a_chain_error_reports_its_kind_only(ledger: Ledger) -> None:
+    class Leaky:
+        @property
+        def seq(self) -> int:
+            raise ValueError("subject jane-doe, account 12345")
+
+    assert verify_chain([Leaky()], (1, GENESIS)) == (False, 0, "ValueError")  # type: ignore[list-item]
+
+
+def test_the_store_keeps_its_own_copy_of_a_payload(result: SpineResult) -> None:
+    spent = copy.deepcopy(result)
+    ledger = build_ledger(spent)
+    spent.audit_rows[0]["status"] = "edited"
+    assert verify_payloads(ledger) == {"match": 16}
+
+
+# --- incidents: what is kept off the chain, and kept free of personal data ---------------------------------------
+
+
+def test_malformed_requests_raise_and_leave_only_their_kind(ledger: Ledger) -> None:
+    target = ledger.records[0]
+    request, assessment, given = case_of(ledger, target)
+    records, payloads = list(ledger.records), len(ledger.payloads)
+    forged = request.model_copy(update={"requested_by": "Jane Doe", "request_ref": "Jane Doe, 12 Main St"})
+    for bad in ((forged, assessment, given), (request, assessment, [None]), (request, "Jane Doe", given),
+                (request, assessment, 7)):
+        with pytest.raises((ValidationError, TypeError)):
+            ledger.erase(*bad)  # type: ignore[arg-type]
+    with pytest.raises(KeyError):
+        ledger.erase(ErasureRequest(**{**request.model_dump(), "record_id": "aat-000000000000"}), assessment, given)
+    assert written_nothing(ledger, records, payloads)
+    assert ledger.incidents == ["malformed erasure request (ValidationError)"] * 3 + [
+        "malformed erasure request (TypeError)", "erasure request for a record this ledger does not hold"]
+    assert "Jane" not in export_jsonl(ledger.records) + repr(ledger.payloads) + repr(ledger.incidents)
+
+
+def test_the_gate_fails_closed_with_the_errors_kind_only(ledger: Ledger) -> None:
+    request, assessment, given = case_of(ledger, ledger.records[0])
+    late = datetime(2040, 1, 1, tzinfo=UTC)
+    assert authorize_erasure(ledger, request, assessment, given, late)[0] == "allow"  # the control case
+    assert authorize_erasure(ledger, request, assessment, given, datetime(2040, 1, 1)) == (
+        "reject", "the clock has no time zone")
+    assert authorize_erasure(ledger, request, assessment, [None], late) == (  # type: ignore[list-item]
+        "reject", "error: ValidationError")
+    forged = request.model_copy(update={"ground": "17(3)(b) legal claims", "request_ref": "Jane Doe, 12 Main St"})
+    assert authorize_erasure(ledger, forged, assessment, given, late) == ("reject", "error: ValidationError")
+    renamed = given[0].model_copy(update={"approver": "Jane Doe"})
+    assert authorize_erasure(ledger, request, assessment, [renamed, given[1]], late) == (
+        "reject", "error: ValidationError")
+
+
+def test_request_contents_are_validated() -> None:
+    good = {"record_id": "aat-0123456789ab", "row_hash": "a" * 64, "ground": "17(1)(a)", "request_ref": "dsr-0001",
+            "requested_by": "privacy-officer-01"}
+    assert ErasureRequest(**good).digest() == sha256_hex(good)
+    for bad in ({"ground": "17(3)(b)"}, {"row_hash": "A" * 64}, {"request_ref": "Jane Doe"}, {"request_ref": "jane-doe"},
+                {"requested_by": "Jane Doe"}, {"record_id": "Jane Doe"},
+                {"extra": "x"}):  # a name would reach the chain, in a record kept as evidence
+        with pytest.raises(ValidationError):
+            ErasureRequest(**{**good, **bad})
+    with pytest.raises(ValidationError):
+        Approval(approver="compliance-officer-01", case_hash="not-a-hash")
+    for bad_exception, bad_ref in (("17(1)(a)", "assessment-0001"), (None, "jane-doe")):
+        with pytest.raises(ValidationError):
+            Assessment(request_hash="a" * 64, assessor=COUNSEL, ground_applies=True,
+                       exception=bad_exception, assessment_ref=bad_ref)  # type: ignore[arg-type]
+
+
+# --- replay from the ledger alone -------------------------------------------------------------------------------
+
+
+def test_replay_needs_only_the_ledger(result: SpineResult) -> None:
+    assert replay_b3(build_packet(), result.outcomes["B3"], core_policy(), result.seed, result.n_sims,
+                     make_base_portfolio()) == (4, 4)
+    spent = copy.deepcopy(result)
+    ledger = build_ledger(spent)
+    for row in spent.audit_rows:  # the experiment's own rows change after the ledger is written
+        row.update(status="allow", reason="edited", VaR_95=0.0, seed=1)
+    spent.outcomes.clear()
+    assert replay_from_ledger(ledger) == (4, 4, {})  # nothing of the experiment's result goes in
+
+
+@pytest.mark.parametrize("change", [{"reason": "edited after the fact"}, {"status": "reject"}, {"VaR_95": None}])
+def test_replay_compares_each_part_of_the_recorded_decision(result: SpineResult, change: dict) -> None:
+    rows = copy.deepcopy(result.audit_rows)
+    next(row for row in rows if row["committed"]).update(change)
+    ledger = build_ledger(SpineResult(result.run_id, result.seed, result.n_sims, {}, {}, rows))
+    reproduced, total, missed = replay_from_ledger(ledger)
+    assert (reproduced, total, list(missed.values())) == (3, 4, ["decision differs"])
+
+
+def test_replay_refuses_a_ledger_that_does_not_match_its_anchor(ledger: Ledger) -> None:
+    cut = copy.deepcopy(ledger)
+    cut.records = cut.records[:2]  # both committed, internally consistent
+    with pytest.raises(IntegrityError, match="2 records, anchor 8"):
+        replay_from_ledger(cut)
+    hidden = copy.deepcopy(ledger)
+    hidden.records[3] = hidden.records[3].model_copy(update={"tool_call_refs": []})  # one committed decision hidden
+    with pytest.raises(IntegrityError, match="row_hash does not match"):
+        replay_from_ledger(hidden)
+
+
+def test_replay_compares_with_the_recorded_decision(result: SpineResult) -> None:
+    rows = copy.deepcopy(result.audit_rows)
+    committed = next(row for row in rows if row["committed"])
+    committed["VaR_95"] += 1.0  # the record says something the shield does not reproduce
+    ledger = build_ledger(SpineResult(result.run_id, result.seed, result.n_sims, {}, {}, rows))
+    reproduced, total, missed = replay_from_ledger(ledger)
+    assert (reproduced, total, list(missed.values())) == (3, 4, ["decision differs"])
+
+
+def test_replay_refuses_changed_dependencies(ledger: Ledger, monkeypatch: pytest.MonkeyPatch) -> None:
+    changed = core_policy().model_copy(update={"name": "Core teaching policy, edited"})
+    monkeypatch.setattr(ex08, "core_policy", lambda: changed)
+    reproduced, total, missed = replay_from_ledger(ledger)
+    assert (reproduced, total) == (0, 4) and set(missed.values()) == {"policy, portfolio or validator changed"}
+
+
+def test_an_erased_or_altered_decision_is_not_replayed(ledger: Ledger) -> None:
+    altered = ledger.records[1]
+    salt, raw = ledger.payloads[altered.input_hash]
+    ledger.payloads[altered.input_hash] = (salt, {**raw, "notional_value": 900_000.0})
+    assert replay_from_ledger(ledger) == (3, 4, {altered.record_id: "payload altered"})
+    target = ledger.records[0]
+    past_retention(ledger, target)
+    ledger.erase(*case_of(ledger, target))
+    assert replay_from_ledger(ledger) == (2, 4, {target.record_id: "payload not held",
+                                                 altered.record_id: "payload altered"})
+    assert ledger.verify()[0]
+
+
+# --- export and determinism -------------------------------------------------------------------------------------
+
+
 def test_jsonl_export_round_trips_and_verifies(ledger: Ledger) -> None:
     lines = export_jsonl(ledger.records).splitlines()
     assert len(lines) == 8
-    assert verify_chain([AATRecord.model_validate_json(line) for line in lines], ledger.head())[0]
-
-
-def test_integrity_and_replay_together(result: SpineResult, ledger: Ledger) -> None:
-    assert verify_chain(ledger.records, ledger.head())[0]
-    assert replay_b3(build_packet(), result.outcomes["B3"], core_policy(), result.seed, result.n_sims,
-                     make_base_portfolio()) == (4, 4)
-    assert replay_from_ledger(ledger, result) == (4, 4, [])
-
-
-def test_an_erased_decision_no_longer_replays_from_the_ledger(result: SpineResult, ledger: Ledger) -> None:
-    target = ledger.records[0]
-    past_retention(ledger, target)
-    asked = request_for(target)
-    ledger.erase(asked, approve(asked, *TWO))
-    assert replay_from_ledger(ledger, result) == (3, 4, [target.record_id])
-    assert verify_chain(ledger.records, ledger.head())[0]
-
-
-def test_an_altered_input_is_not_replayed(result: SpineResult, ledger: Ledger) -> None:
-    record = ledger.records[1]
-    salt, raw = ledger.payloads[record.input_hash]
-    ledger.payloads[record.input_hash] = (salt, {**raw, "notional_value": 900_000.0})
-    assert replay_from_ledger(ledger, result) == (3, 4, [record.record_id])
+    assert verify_chain([AATRecord.model_validate_json(line) for line in lines], ledger.anchors.latest())[0]
 
 
 def test_ledger_is_deterministic(result: SpineResult, ledger: Ledger) -> None:
