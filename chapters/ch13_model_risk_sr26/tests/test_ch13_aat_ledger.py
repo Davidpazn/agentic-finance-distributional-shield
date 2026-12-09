@@ -1,13 +1,13 @@
 """ex08: AAT fields, tamper and splice evidence, the outside anchor, timestamps, the erasure gate (assessment,
 retention basis, holds, approvals), erasure and its completion, governance checks, incidents, behaviour under
-failure, export, replay from the ledger alone, and the notebook's section 08."""
+failure, export, replay from the ledger alone, the notebook's section 08, and trusted time."""
 from __future__ import annotations
 
 import copy
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Any, Callable, Optional
 
 import pytest
 from pydantic import ValidationError
@@ -22,19 +22,26 @@ from chapters.ch13_model_risk_sr26.ex08_aat_ledger import (
     ASSUMED_BASIS,
     DEMO_SIGNING_KEY,
     DEMO_START,
+    DEMO_TIME_KEY,
     GENESIS,
     HOLD_OFFICERS,
     REQUESTERS,
+    TIME_AUTHORITY_ID,
     AATRecord,
     AnchorStore,
     Approval,
+    ClockReading,
     Assessment,
     DemoClock,
+    DeterministicTimeAuthority,
     ErasureRequest,
     IntegrityError,
     Ledger,
     RetentionPolicy,
+    TemporalPolicy,
+    TimeAttestation,
     approve,
+    attestation_problem,
     authorize_erasure,
     build_ledger,
     case_digest,
@@ -45,9 +52,11 @@ from chapters.ch13_model_risk_sr26.ex08_aat_ledger import (
     replay_from_ledger,
     retention_ends,
     sign,
+    time_binding,
     verify_chain,
     verify_governance,
     verify_payloads,
+    verify_temporal_validity,
 )
 from experiments.execution_spine import SpineResult, build_packet, replay_b3, run_experiment
 
@@ -90,10 +99,17 @@ def case_of(ledger: Ledger, record: AATRecord, *who: str,
     return request, assessment, approvals(ledger, request, assessment, *(who or TWO))
 
 
+def world_of(ledger: Ledger) -> DemoClock:
+    """The demo's time, which the fixture's time authority reads and its ledger reads through a `ClockReading`."""
+    authority = ledger.time_authority
+    if isinstance(authority, DeterministicTimeAuthority):
+        return authority.world
+    assert isinstance(ledger.clock, ClockReading)
+    return ledger.clock._world  # a test's stand-in authority reads it too
+
+
 def past_retention(ledger: Ledger, record: AATRecord) -> None:
-    clock = ledger.clock
-    assert isinstance(clock, DemoClock)
-    clock.move_to(retention_ends(record.recorded_at, RETENTION) + timedelta(days=1))
+    world_of(ledger).move_to(retention_ends(record.recorded_at, RETENTION) + timedelta(days=1))  # time passes
 
 
 def refused_without_erasing(ledger: Ledger, request: ErasureRequest, assessment: Optional[Assessment],
@@ -265,7 +281,7 @@ def test_append_refuses_a_time_before_the_newest_record(ledger: Ledger) -> None:
 
 
 def test_a_clock_behind_the_ledger_writes_nothing_even_past_retention(ledger: Ledger) -> None:
-    ledger.clock.move_to(datetime(2040, 1, 1, tzinfo=UTC))  # type: ignore[attr-defined]
+    world_of(ledger).move_to(datetime(2040, 1, 1, tzinfo=UTC))
     ledger.place_hold(ledger.records[1].record_id, COUNSEL, "hold-0001")  # the newest record is now dated 2040
     request, assessment, given = case_of(ledger, ledger.records[0])
     behind = datetime(2034, 1, 1, tzinfo=UTC)  # after record 0's retention ends, before the newest record
@@ -289,9 +305,9 @@ def test_the_demo_clock_runs_forward_in_utc(result: SpineResult) -> None:
     with pytest.raises(ValueError):
         clock.move_to(datetime(2026, 1, 1, tzinfo=UTC))
     madrid = DemoClock(start=datetime(2026, 6, 2, 11, 0, tzinfo=timezone(timedelta(hours=2))))
-    assert build_ledger(result, clock=madrid).records[0].recorded_at == "2026-06-02T09:00:00Z"
+    assert build_ledger(result, world=madrid).records[0].recorded_at == "2026-06-02T09:00:00Z"
     with pytest.raises(ValueError):
-        build_ledger(result, clock=DemoClock(start=datetime(2026, 6, 2, 9, 0)))  # a clock without a time zone
+        build_ledger(result, world=DemoClock(start=datetime(2026, 6, 2, 9, 0)))  # a clock without a time zone
 
 
 # --- the retention policy and the legal assessment --------------------------------------------------------------
@@ -311,13 +327,17 @@ def test_the_retention_policy_names_its_legal_basis(ledger: Ledger) -> None:
         Ledger(policy=policy.model_copy(update={"retention_period": "forever"}), anchors=AnchorStore())
 
 
-def test_a_retention_obligation_refuses_until_it_ends_at_the_minute_it_names(ledger: Ledger) -> None:
+def test_a_retention_obligation_refuses_until_it_ends_beyond_the_attested_uncertainty(ledger: Ledger) -> None:
+    """Retention runs from the latest time the record's attestation allows, and the decision is taken at the earliest
+    time its own allows: the authority's uncertainty never counts towards an erasure."""
     request, assessment, given = case_of(ledger, ledger.records[0])
     reason = "retention obligation (17(3)(b)) until 2033-06-02"
     assert refused_without_erasing(ledger, request, assessment, given) == reason
-    ledger.clock.move_to(datetime(2033, 6, 2, 8, 59, tzinfo=UTC))  # type: ignore[attr-defined]
-    assert refused_without_erasing(ledger, request, assessment, given) == reason
-    assert ledger.erase(request, assessment, given)[0] == "allow"  # the clock now reads 09:00, the end itself
+    world_of(ledger).move_to(datetime(2033, 6, 2, 8, 59, tzinfo=UTC))
+    assert refused_without_erasing(ledger, request, assessment, given) == reason  # 08:59
+    assert refused_without_erasing(ledger, request, assessment, given) == reason  # 09:00, the end itself, +- 1 s
+    assert ledger.erase(request, assessment, given)[0] == "allow"  # 09:01, past the end by more than the uncertainty
+    assert ledger.attestations[ledger.records[-2].seq].attested_at == "2033-06-02T09:01:00Z"
 
 
 def test_an_internal_retention_policy_alone_does_not_refuse_a_valid_request(result: SpineResult) -> None:
@@ -971,16 +991,25 @@ def test_malformed_requests_raise_and_leave_only_their_kind(ledger: Ledger) -> N
 def test_the_gate_fails_closed_with_the_errors_kind_only(ledger: Ledger) -> None:
     request, assessment, given = case_of(ledger, ledger.records[0])
     late = datetime(2040, 1, 1, tzinfo=UTC)
-    assert authorize_erasure(ledger, request, assessment, given, late)[0] == "allow"  # the control case
-    assert authorize_erasure(ledger, request, assessment, given, datetime(2040, 1, 1)) == (
+    stamp = attested_at(ledger, late)
+    assert authorize_erasure(ledger, request, assessment, given, late, stamp)[0] == "allow"  # the control case
+    assert authorize_erasure(ledger, request, assessment, given, datetime(2040, 1, 1), stamp) == (
         "reject", "the clock has no time zone")
-    assert authorize_erasure(ledger, request, assessment, [None], late) == (  # type: ignore[list-item]
+    assert authorize_erasure(ledger, request, assessment, [None], late, stamp) == (  # type: ignore[list-item]
         "reject", "error: ValidationError")
     forged = request.model_copy(update={"ground": "17(3)(b) legal claims", "request_ref": "Jane Doe, 12 Main St"})
-    assert authorize_erasure(ledger, forged, assessment, given, late) == ("reject", "error: ValidationError")
+    assert authorize_erasure(ledger, forged, assessment, given, late, stamp) == ("reject", "error: ValidationError")
     renamed = given[0].model_copy(update={"approver": "Jane Doe"})
-    assert authorize_erasure(ledger, request, assessment, [renamed, given[1]], late) == (
+    assert authorize_erasure(ledger, request, assessment, [renamed, given[1]], late, stamp) == (
         "reject", "error: ValidationError")
+    assert authorize_erasure(ledger, request, assessment, given, late, "a timestamp") == (  # type: ignore[arg-type]
+        "reject", "error: ValidationError")
+    assert authorize_erasure(ledger, request, assessment, given, late) == ("reject", "no attested time")
+    assert authorize_erasure(ledger, request, assessment, given, late, re_dated(stamp, -timedelta(days=2922))) == (
+        "reject", "the clock reads 2922 days ahead of the attested time")  # the gate checks it again
+    del ledger.attestations[0]  # the erased record's own time, never attested
+    assert authorize_erasure(ledger, request, assessment, given, late, stamp) == (
+        "reject", "the record's own time is not established (no time attestation)")
 
 
 def test_request_contents_are_validated() -> None:
@@ -1089,10 +1118,436 @@ def test_the_notebooks_section_08_shows_the_erasure_gate_and_the_readmes_output(
     guide, run = "".join(cells[at]["source"]), cells[at + 1]
     assert "".join(run["source"]).endswith("ex08.main()")
     for words in ("Who may erase is this companion's extension", "a simulated store outside the ledger",
-                  "(an illustrative assumption)", "Identities are assumed authenticated", "# in erasure_rules()",
+                  "the clock against a simulated time authority", "(an illustrative assumption)",
+                  "Identities are assumed authenticated", "# in erasure_rules()",
                   'return "needs two distinct entitled approvers"'):
         assert words in guide, words
     printed = "".join("".join(output.get("text", [])) for output in run["outputs"]).splitlines()
     readme = (FOLDER / "README.md").read_text(encoding="utf-8")
     expected = readme.split("\n# ex08_aat_ledger\n", 1)[1].split("\n```", 1)[0].splitlines()
-    assert len(expected) == 27 and [line for line in expected if line not in printed] == []
+    assert len(expected) == 32 and [line for line in expected if line not in printed] == []
+
+
+# --- trusted time: temporal validity ------------------------------------------------------------------------------
+# After a reader's question on forward clock manipulation: the chain fixes the order of its records and takes
+# their times from the ledger's clock, so the time that authorises an erasure has to come from outside the producer.
+
+AHEAD = DemoClock(start=datetime(2034, 6, 2, 9, 8, tzinfo=UTC))  # eight years ahead of the fixture's newest record
+
+
+def attested_at(ledger: Ledger, when: datetime) -> TimeAttestation:
+    """The authority's honest attestation of `when`, with the demo clock moved there first."""
+    world_of(ledger).move_to(when)
+    return ledger.time_authority.attest("0" * 64, "0" * 32)  # type: ignore[union-attr]
+
+
+def re_dated(attestation: TimeAttestation, by: timedelta) -> TimeAttestation:
+    """The same attestation moved by `by` and signed again by the trusted authority's key."""
+    when = (attestation.time() + by).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return time_signed(**{**attestation.model_dump(exclude={"signature"}), "attested_at": when})
+
+
+def time_signed(key: bytes = DEMO_TIME_KEY, **fields: object) -> TimeAttestation:
+    """An attestation signed with `key` over exactly these fields."""
+    return TimeAttestation(**fields, signature=sign(key, sha256_hex(fields)))  # type: ignore[arg-type]
+
+
+class Answers:
+    """A time authority that answers each request with `answer(bound, nonce)`."""
+
+    def __init__(self, answer: Callable[[str, str], TimeAttestation]) -> None:
+        self.answer = answer
+
+    def attest(self, bound: str, nonce: str) -> TimeAttestation:
+        return self.answer(bound, nonce)
+
+
+def test_trusted_time_authorises_an_erasure_once_retention_has_ended_by_attested_time(ledger: Ledger) -> None:
+    past_retention(ledger, ledger.records[0])
+    assert ledger.erase(*case_of(ledger, ledger.records[0]))[0] == "allow"
+    tombstone, completion = ledger.records[-2:]
+    for record in (tombstone, completion):
+        attestation = ledger.attestations[record.seq]
+        assert (attestation.authority, attestation.attested_at) == (TIME_AUTHORITY_ID, record.recorded_at)
+        assert attestation.bound == time_binding(record.prev_hash, record.seq, record.input_hash)
+    assert sorted(ledger.attestations) == [r.seq for r in ledger.records]
+    assert len({a.nonce for a in ledger.attestations.values()}) == len(ledger.records)
+    assert (ledger.verify()[0], verify_governance(ledger), verify_temporal_validity(ledger)) == (True, [], [])
+    assert replay_from_ledger(ledger)[:2] == (3, 4)  # 4/4 before the erasure
+
+
+def test_a_clock_eight_years_ahead_authorises_nothing_and_writes_nothing(ledger: Ledger) -> None:
+    """The reader's case: on v1.0.3 the gate allowed this erasure inside the retention period."""
+    request, assessment, given = case_of(ledger, ledger.records[0])
+    world, records, payloads = world_of(ledger), list(ledger.records), len(ledger.payloads)
+    ledger.clock = copy.deepcopy(AHEAD)
+    with pytest.raises(IntegrityError):
+        ledger.erase(request, assessment, given)
+    assert written_nothing(ledger, records, payloads) and ledger.verify()[0]
+    assert ledger.incidents == ["the clock reads 2922 days ahead of the attested time"]
+    assert world.current() == datetime(2026, 6, 2, 9, 7, tzinfo=UTC)  # the authority's reading did not move
+    ledger.clock = ClockReading(world)  # set right: the ledger is not locked out; the gate refuses inside retention
+    assert refused_without_erasing(ledger, request, assessment, given) == (
+        "retention obligation (17(3)(b)) until 2033-06-02")
+    assert ledger.place_hold(ledger.records[1].record_id, COUNSEL, "hold-0001").recorded_at == "2026-06-02T09:09:00Z"
+    assert verify_temporal_validity(ledger) == []
+
+
+def test_a_clock_behind_the_attested_time_writes_nothing(ledger: Ledger) -> None:
+    world_of(ledger).move_to(datetime(2034, 6, 2, 9, 0, tzinfo=UTC))  # time has passed for the authority
+    ledger.clock = DemoClock(start=datetime(2027, 1, 1, tzinfo=UTC))  # after the newest record, behind the world
+    records, payloads = list(ledger.records), len(ledger.payloads)
+    with pytest.raises(IntegrityError):
+        ledger.erase(*case_of(ledger, ledger.records[0]))
+    assert written_nothing(ledger, records, payloads)
+    assert ledger.incidents == ["the clock reads 2709 days behind the attested time"]
+
+
+def test_a_future_dated_ordinary_record_is_refused_before_it_is_written(ledger: Ledger) -> None:
+    records, payloads = list(ledger.records), len(ledger.payloads)
+    ledger.clock = copy.deepcopy(AHEAD)
+    with pytest.raises(IntegrityError):
+        ledger.place_hold(ledger.records[1].record_id, COUNSEL, "hold-0001")
+    with pytest.raises(IntegrityError):
+        ledger.append(at=datetime(2026, 6, 2, 9, 30, tzinfo=UTC), **ledger.records[-1].model_dump(
+            include={"input_hash", "output_hash", "agent_id", "agent_version", "policy_version", "model_identifier",
+                     "decision", "human_reviewer", "tool_call_refs", "context_refs", "model_call_refs"}))
+    assert written_nothing(ledger, records, payloads) and ledger.legal_holds == frozenset()
+    assert ledger.incidents == ["the clock reads 2922 days ahead of the attested time",
+                                "the clock reads 1380 s ahead of the attested time"]
+
+
+@pytest.mark.parametrize("case, incident", [
+    ("replays the newest record's token", "the time attestation is bound to another record"),
+    ("binds to another operation", "the time attestation is bound to another record"),
+    ("answers another request", "the time attestation answers another request"),
+    ("signed with the producer's key", "the time attestation is not signed by a trusted authority"),
+    ("time moved after signing", "the time attestation is not signed by a trusted authority"),
+    ("an authority not trusted", "the time attestation is not signed by a trusted authority"),
+    ("uncertain by an hour", "the time attestation is uncertain by 3600 s, above the policy's limit"),
+    ("unreachable", "no time attestation (ConnectionError)"),
+    ("answers with nothing", "no time attestation (ValidationError)"),
+    ("names another trusted authority", "the time attestation is not signed by a trusted authority"),
+])
+def test_an_attestation_that_does_not_establish_the_time_erases_nothing(ledger: Ledger, case: str,
+                                                                        incident: str) -> None:
+    honest = ledger.time_authority
+    assert isinstance(honest, DeterministicTimeAuthority)
+    newest = ledger.attestations[len(ledger.records) - 1]
+
+    def fields(bound: str, nonce: str, **changes: object) -> dict[str, object]:
+        return {**honest.attest(bound, nonce).model_dump(exclude={"signature"}), **changes}
+
+    answers: dict[str, Optional[Callable[[str, str], Any]]] = {
+        "replays the newest record's token": lambda bound, nonce: newest,
+        "binds to another operation": lambda bound, nonce: honest.attest(
+            time_binding(ledger.records[-1].row_hash, len(ledger.records), "0" * 64), nonce),
+        "answers another request": lambda bound, nonce: honest.attest(bound, "0" * 32),
+        "signed with the producer's key": lambda bound, nonce: time_signed(DEMO_SIGNING_KEY, **fields(bound, nonce)),
+        "time moved after signing": lambda bound, nonce: honest.attest(bound, nonce).model_copy(
+            update={"attested_at": "2034-06-02T09:08:00Z"}),
+        "an authority not trusted": lambda bound, nonce: time_signed(
+            b"another-key", **fields(bound, nonce, authority="time-authority-02")),
+        "uncertain by an hour": lambda bound, nonce: time_signed(**fields(bound, nonce, uncertainty_s=3600)),
+        "unreachable": None,
+        "answers with nothing": lambda bound, nonce: None,
+        "names another trusted authority": lambda bound, nonce: time_signed(  # with the first one's key
+            **fields(bound, nonce, authority="time-authority-02")),
+    }
+    ledger._trusted["time-authority-02"] = b"another-authoritys-key"  # the gate's own, fixed at construction
+    answer = answers[case]
+    if answer is None:
+        honest.available = False
+    else:
+        ledger.time_authority = Answers(answer)
+    past_retention(ledger, ledger.records[0])
+    records, payloads = list(ledger.records), len(ledger.payloads)
+    with pytest.raises(IntegrityError):
+        ledger.erase(*case_of(ledger, ledger.records[0]))
+    assert written_nothing(ledger, records, payloads) and ledger.incidents == [incident]
+    assert ledger.opened(ledger.records[0].input_hash) is not None  # the payload is still there
+
+
+def test_an_authority_lost_between_tombstone_and_completion_deletes_nothing_until_it_returns(ledger: Ledger) -> None:
+    honest = ledger.time_authority
+    assert isinstance(honest, DeterministicTimeAuthority)
+    calls: list[str] = []
+
+    def once(bound: str, nonce: str) -> TimeAttestation:
+        calls.append(bound)
+        if len(calls) > 1:
+            raise TimeoutError("time authority did not answer")
+        return honest.attest(bound, nonce)
+
+    past_retention(ledger, ledger.records[0])
+    ledger.time_authority = Answers(once)
+    with pytest.raises(IntegrityError):
+        ledger.erase(*case_of(ledger, ledger.records[0]))
+    target = ledger.records[0]
+    assert ledger.records[-1].decision == "tombstone" and ledger.opened(target.input_hash) is not None
+    assert ledger.incidents == ["no time attestation (TimeoutError)"]
+    ledger.time_authority = honest
+    assert [r.decision for r in ledger.complete_erasures()] == ["erasure_completed"]
+    assert ledger.opened(target.input_hash) is None and verify_temporal_validity(ledger) == []
+
+
+def test_an_attested_uncertainty_overlapping_the_end_of_retention_refuses(result: SpineResult) -> None:
+    clock = DemoClock()
+    ledger = build_ledger(result, world=clock, time_authority=DeterministicTimeAuthority(clock, uncertainty_s=45))
+    request, assessment, given = case_of(ledger, ledger.records[0])
+    reason = "retention obligation (17(3)(b)) until 2033-06-02"
+    clock.move_to(datetime(2033, 6, 2, 9, 0, tzinfo=UTC))  # record 0 began 09:00 +- 45 s: retention ends at 09:00:45
+    assert refused_without_erasing(ledger, request, assessment, given) == reason  # 09:00 +- 45 s
+    assert refused_without_erasing(ledger, request, assessment, given) == reason  # 09:01 +- 45 s, earliest 09:00:15
+    assert ledger.erase(request, assessment, given)[0] == "allow"  # 09:02 +- 45 s, earliest 09:01:15
+
+
+def test_an_authority_whose_time_runs_backwards_between_records_writes_nothing(ledger: Ledger) -> None:
+    honest = ledger.time_authority
+    assert isinstance(honest, DeterministicTimeAuthority)
+
+    def two_minutes_slow(bound: str, nonce: str) -> TimeAttestation:
+        return re_dated(honest.attest(bound, nonce), -timedelta(minutes=2))
+
+    ledger.time_authority = Answers(two_minutes_slow)
+    records, payloads = list(ledger.records), len(ledger.payloads)
+    with pytest.raises(IntegrityError):  # within the skew of the clock, but before the record it follows
+        ledger.erase(*case_of(ledger, ledger.records[0]))
+    assert written_nothing(ledger, records, payloads)
+    assert ledger.incidents == ["the attested time is earlier than the record before"]
+
+
+def test_a_ledger_without_a_trusted_time_authority_writes_nothing(ledger: Ledger) -> None:
+    records, payloads = list(ledger.records), len(ledger.payloads)
+    ledger._trusted = {}  # fixed at construction; set here to test it
+    with pytest.raises(IntegrityError):
+        ledger.place_hold(ledger.records[1].record_id, COUNSEL, "hold-0001")
+    ledger.time_authority = None
+    with pytest.raises(IntegrityError):
+        ledger.place_hold(ledger.records[1].record_id, COUNSEL, "hold-0001")
+    assert written_nothing(ledger, records, payloads)
+    assert ledger.incidents == ["the time attestation is not signed by a trusted authority", "no time authority"]
+    assert Ledger(policy=ledger.policy, anchors=AnchorStore()).time_authority is None  # nothing is assumed
+
+
+def test_a_valid_chain_with_invalid_time_evidence_fails_only_temporal_validity(
+        ledger: Ledger, monkeypatch: pytest.MonkeyPatch) -> None:
+    """v1.0.3's behaviour, with the time checks switched off: every other property passes."""
+    world, target = world_of(ledger), ledger.records[0]
+    with monkeypatch.context() as unchecked:
+        unchecked.setattr(ex08, "attestation_problem", lambda *args, **kwargs: None)
+        unchecked.setattr(ex08, "tombstone_time_problem", lambda *args, **kwargs: None)
+        ledger.clock = copy.deepcopy(AHEAD)
+        write_tombstone(ledger, target)
+        ledger.complete_erasures()
+        assert ledger.records[-1].recorded_at[:4] == "2034" and ledger.opened(target.input_hash) is None
+        ledger.clock = ClockReading(world)
+        with pytest.raises(IntegrityError):  # and the ledger is locked out until 2034
+            ledger.place_hold(ledger.records[1].record_id, COUNSEL, "hold-0001")
+    assert (ledger.verify()[0], verify_governance(ledger), replay_from_ledger(ledger)[:2]) == (True, [], (3, 4))
+    assert verify_temporal_validity(ledger) == ["record 8: the clock reads 2922 days ahead of the attested time",
+                                                "record 9: the clock reads 2922 days ahead of the attested time"]
+
+
+@pytest.mark.parametrize("uncertainty_s, minute", [(1, 0), (45, 1)])
+def test_a_tombstone_inside_the_attested_uncertainty_passes_governance_not_temporal_validity(
+        result: SpineResult, uncertainty_s: int, minute: int) -> None:
+    """Written past the gate at or just after the minute the record's own time names: by the records' own times
+    retention has ended, by the earliest and latest attested times it has not."""
+    def tombstone_at(at_minute: int) -> list[str]:
+        clock = DemoClock()
+        ledger = build_ledger(result, world=clock,
+                              time_authority=DeterministicTimeAuthority(clock, uncertainty_s=uncertainty_s))
+        clock.move_to(datetime(2033, 6, 2, 9, at_minute, tzinfo=UTC))
+        write_tombstone(ledger, ledger.records[0])
+        assert verify_governance(ledger) == []
+        return verify_temporal_validity(ledger)
+
+    assert tombstone_at(minute) == ["record 8: erased before its retention obligation ended on 2033-06-02"]
+    assert tombstone_at(minute + 1) == []  # the control: a minute later, past the uncertainty
+
+
+@pytest.mark.parametrize("change, finding", [
+    ("removed", "record 8: no time attestation"),
+    ("swapped with the record before", "record 8: the time attestation is bound to another record"),
+    ("time moved", "record 8: the time attestation is not signed by a trusted authority"),
+    ("a stricter policy", "record 0: the time attestation is uncertain by 1 s, above the policy's limit"),
+    ("re-signed two minutes early", "record 9: the attested time is earlier than the record before"),
+    ("the erased record's own removed", "record 8: its record's own time is not established (no time attestation)"),
+    ("not an attestation", "record 8: the time attestation is unreadable (ValidationError)"),
+])
+def test_temporal_validity_finds_what_the_chain_does_not(ledger: Ledger, change: str, finding: str) -> None:
+    past_retention(ledger, ledger.records[0])
+    ledger.erase(*case_of(ledger, ledger.records[0]))
+    tombstone, policy = ledger.records[-2], TemporalPolicy()
+    if change == "removed":
+        del ledger.attestations[tombstone.seq]
+    elif change == "swapped with the record before":
+        ledger.attestations[tombstone.seq] = ledger.attestations[tombstone.seq - 1]
+    elif change == "time moved":
+        ledger.attestations[tombstone.seq] = ledger.attestations[tombstone.seq].model_copy(
+            update={"attested_at": "2026-06-02T09:08:00Z"})
+    elif change == "a stricter policy":
+        policy = TemporalPolicy(max_uncertainty_s=0)
+    elif change == "the erased record's own removed":
+        del ledger.attestations[0]
+    elif change == "not an attestation":
+        ledger.attestations[tombstone.seq] = "a timestamp"  # type: ignore[assignment]
+    else:  # within the skew of the completion's own time, a minute before the tombstone's
+        completion = ledger.attestations[tombstone.seq + 1]
+        early = (completion.time() - timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ledger.attestations[tombstone.seq + 1] = time_signed(
+            **{**completion.model_dump(exclude={"signature"}), "attested_at": early})
+    assert ledger.verify()[0] and verify_governance(ledger) == []
+    assert finding in verify_temporal_validity(ledger, temporal=policy)
+
+
+def test_an_attestation_handed_to_append_is_checked_again(ledger: Ledger) -> None:
+    records, fields = list(ledger.records), ledger.records[-1].model_dump(
+        include={"input_hash", "output_hash", "agent_id", "agent_version", "policy_version", "model_identifier",
+                 "decision", "human_reviewer", "tool_call_refs", "context_refs", "model_call_refs"})
+    with pytest.raises(IntegrityError):
+        ledger.append(attestation=ledger.attestations[0], **fields)  # record 0's token, for record 8
+    assert ledger.records == records and ledger.incidents == ["the time attestation is bound to another record"]
+
+
+def test_the_demo_time_authority_reads_the_world_without_moving_it() -> None:
+    world = DemoClock()
+    authority = DeterministicTimeAuthority(world)
+    assert world.current() == DEMO_START and world() == DEMO_START and world.current() == DEMO_START
+    first, again = authority.attest("a" * 64, "b" * 32), authority.attest("a" * 64, "b" * 32)
+    assert first == again and world.current() == DEMO_START and world() == DEMO_START + timedelta(minutes=1)
+    assert attestation_problem(first, DEMO_START, TemporalPolicy(), {TIME_AUTHORITY_ID: DEMO_TIME_KEY}) is None
+    assert attestation_problem(first, DEMO_START, TemporalPolicy(), {}) == (
+        "the time attestation is not signed by a trusted authority")
+    for bad in ({"max_skew_s": -1}, {"max_uncertainty_s": -1}, {"another": 1}):
+        with pytest.raises(ValidationError):
+            TemporalPolicy(**bad)  # type: ignore[arg-type]
+    with pytest.raises(ValidationError):
+        TimeAttestation(**{**first.model_dump(), "attested_at": "2026-06-02 09:00"})
+
+
+# --- trusted time: findings of the adversarial review --------------------------------------------------------------
+
+
+def test_the_ledger_reads_the_world_clock_and_cannot_move_it(ledger: Ledger) -> None:
+    """Time passing is the world's clock moving, which the authority sees too; the producer cannot move it."""
+    assert isinstance(ledger.clock, ClockReading)
+    with pytest.raises(AttributeError):
+        ledger.clock.move_to(datetime(2034, 6, 2, 9, 8, tzinfo=UTC))  # type: ignore[attr-defined]
+    with pytest.raises(TypeError):
+        ledger.trusted_authorities["time-authority-99"] = b"rogue-key"  # type: ignore[index]
+    with pytest.raises(AttributeError):
+        ledger.temporal = TemporalPolicy(max_skew_s=10**9)  # type: ignore[misc]
+
+
+def test_the_verifier_keeps_its_own_trusted_authorities_and_policy(result: SpineResult) -> None:
+    """A producer that trusts an authority of its own, or allows any skew, satisfies its own gate; the verifier's
+    trust roots and temporal policy are its own, never the ledger's."""
+    rogue = build_ledger(result)
+    ahead = copy.deepcopy(AHEAD)
+    rogue._trusted["time-authority-99"] = b"rogue-key"
+    rogue.time_authority = DeterministicTimeAuthority(ahead, key=b"rogue-key", authority="time-authority-99")
+    rogue.clock = ClockReading(ahead)
+    assert rogue.erase(*case_of(rogue, rogue.records[0]))[0] == "allow"  # eight years inside retention
+    assert (rogue.verify()[0], verify_governance(rogue), rogue.incidents) == (True, [], [])
+    assert verify_temporal_validity(rogue) == ["record 8: the time attestation is not signed by a trusted authority",
+                                               "record 9: the time attestation is not signed by a trusted authority"]
+
+    lax = build_ledger(result)
+    world = world_of(lax)
+    lax._temporal = TemporalPolicy(max_skew_s=10**9)
+    lax.clock = copy.deepcopy(AHEAD)
+    assert refused_without_erasing(lax, *case_of(lax, lax.records[0])) == (  # the gate decides on the earlier time
+        "retention obligation (17(3)(b)) until 2033-06-02")
+    assert verify_temporal_validity(lax) == ["record 8: the clock reads 2922 days ahead of the attested time"]
+    lax.clock = ClockReading(world)
+    with pytest.raises(IntegrityError):  # the refusal is dated 2034, so v1.0.3's lock-out returns
+        lax.place_hold(lax.records[1].record_id, COUNSEL, "hold-0001")
+
+
+@pytest.mark.parametrize("change, problem", [
+    ("dated 2019, signed by no one", "the time attestation is not signed by a trusted authority"),
+    ("record 1's attestation", "the time attestation is bound to another record"),
+])
+def test_the_erased_records_own_attestation_is_checked_before_it_counts(ledger: Ledger, change: str,
+                                                                        problem: str) -> None:
+    target = ledger.records[0]
+    if change == "dated 2019, signed by no one":  # would make retention end in 2026
+        ledger.attestations[0] = ledger.attestations[0].model_copy(
+            update={"attested_at": "2019-06-02T09:00:00Z", "signature": "0" * 64})
+    else:
+        ledger.attestations[0] = ledger.attestations[1]
+    assert refused_without_erasing(ledger, *case_of(ledger, target)) == (
+        f"the record's own time is not established ({problem})")
+    world_of(ledger).move_to(datetime(2033, 6, 2, 9, 0, tzinfo=UTC))
+    write_tombstone(ledger, target)  # past the gate
+    assert ledger.complete_erasures() == [] and ledger.opened(target.input_hash) is not None
+    assert ledger.incidents == [f"tombstone at record {ledger.records[-1].seq} breaks the rules; nothing deleted"]
+    assert f"record 0: {problem}" in verify_temporal_validity(ledger)
+
+
+def skewed_authority(world: DemoClock, fast: list[timedelta]) -> Answers:
+    """An honest authority, with the producer's clock `fast[0]` ahead of it."""
+    honest = DeterministicTimeAuthority(world)
+    return Answers(lambda bound, nonce: re_dated(honest.attest(bound, nonce), -fast[0]))
+
+
+@pytest.mark.parametrize("at_record, at_decision, recorded, attested", [
+    (60, 0, "2026-06-02T09:00:00Z", "2026-06-02T08:59:00Z"),  # a minute fast when record 0 was written
+    (0, -60, "2026-06-02T09:00:00Z", "2026-06-02T09:00:00Z"),  # a minute slow when the gate decides
+])
+def test_a_producer_clock_off_within_the_skew_never_splits_the_decision_from_the_deletion(
+        result: SpineResult, at_record: int, at_decision: int, recorded: str, attested: str) -> None:
+    """The gate decides on the stricter of the attested and the recorded times, so it never allows what the deletion
+    or the governance check, judged by the recorded times, refuses."""
+    world, fast = DemoClock(), [timedelta(seconds=at_record)]
+    ledger = build_ledger(result, world=world, time_authority=skewed_authority(world, fast))
+    target = ledger.records[0]
+    assert (target.recorded_at, ledger.attestations[0].attested_at) == (recorded, attested)
+    fast[0] = timedelta(seconds=at_decision)
+    request, assessment, given = case_of(ledger, target)
+    world.move_to(datetime(2033, 6, 2, 8, 59, 30, tzinfo=UTC))  # over by one of the two times, not by the other
+    assert refused_without_erasing(ledger, request, assessment, given) == (
+        "retention obligation (17(3)(b)) until 2033-06-02")
+    assert ledger.erase(request, assessment, given)[0] == "allow"  # a minute later
+    assert ledger.records[-1].decision == "erasure_completed" and ledger.incidents == []
+    assert (verify_governance(ledger), verify_temporal_validity(ledger)) == ([], [])
+
+
+def test_a_tombstone_past_the_gate_with_a_fast_clock_deletes_nothing(result: SpineResult) -> None:
+    """Written with the producer's clock two minutes fast, within the skew: recorded 09:00, the end of retention by
+    recorded time, attested 08:58. Deletion is decided on attested time too."""
+    world, fast = DemoClock(), [timedelta(0)]
+    ledger = build_ledger(result, world=world, time_authority=skewed_authority(world, fast))
+    fast[0] = timedelta(minutes=2)
+    world.move_to(datetime(2033, 6, 2, 9, 0, tzinfo=UTC))
+    write_tombstone(ledger, ledger.records[0])
+    assert verify_governance(ledger) == []  # by its recorded time it is in order
+    assert ledger.complete_erasures() == [] and ledger.opened(ledger.records[0].input_hash) is not None
+    assert ledger.incidents == ["tombstone at record 8 breaks the rules; nothing deleted"]
+    assert verify_temporal_validity(ledger) == ["record 8: erased before its retention obligation ended on 2033-06-02"]
+    ledger.attestations[8] = time_signed(DEMO_SIGNING_KEY, **{  # the producer re-dates it past the end
+        **ledger.attestations[8].model_dump(exclude={"signature"}), "attested_at": "2033-06-02T09:05:00Z"})
+    assert ledger.complete_erasures() == [] and ledger.opened(ledger.records[0].input_hash) is not None
+    assert verify_temporal_validity(ledger) == ["record 8: the time attestation is not signed by a trusted authority"]
+    fast[0] = timedelta(0)  # later, a valid request: the stuck tombstone does not count as its erasure
+    world.move_to(datetime(2033, 6, 3, 9, 0, tzinfo=UTC))
+    assert ledger.erase(*case_of(ledger, ledger.records[0]))[0] == "allow"
+    assert ledger.opened(ledger.records[0].input_hash) is None and ledger.records[-1].decision == "erasure_completed"
+    assert ledger.incidents == ["tombstone at record 8 breaks the rules; nothing deleted"]  # logged once
+    assert verify_governance(ledger) == []  # the valid tombstone is not a second one
+    assert verify_temporal_validity(ledger) == ["record 8: the time attestation is not signed by a trusted authority"]
+
+
+def test_an_unreadable_tombstone_attestation_is_an_incident_and_holds_up_nothing(ledger: Ledger) -> None:
+    world_of(ledger).move_to(datetime(2033, 6, 3, 9, 0, tzinfo=UTC))
+    write_tombstone(ledger, ledger.records[0])  # past the gate, not yet completed
+    ledger.place_hold(ledger.records[2].record_id, COUNSEL, "hold-0001")  # a newer record after it
+    ledger.attestations[8] = {"attested_at": "soon"}  # type: ignore[assignment]
+    assert ledger.complete_erasures() == [] and ledger.opened(ledger.records[0].input_hash) is not None
+    assert ledger.incidents == ["tombstone at record 8 breaks the rules; nothing deleted"]
+    assert ledger.erase(*case_of(ledger, ledger.records[1]))[0] == "allow"  # another record's erasure goes ahead
+    assert ledger.records[-1].decision == "erasure_completed" and ledger.opened(ledger.records[1].input_hash) is None
+    assert ledger.incidents == ["tombstone at record 8 breaks the rules; nothing deleted"]
+    assert "record 8: the time attestation is unreadable (ValidationError)" in verify_temporal_validity(ledger)
